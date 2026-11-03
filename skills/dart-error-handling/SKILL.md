@@ -4,7 +4,7 @@ description: "Result-based error handling for Dart and Flutter — a sealed Resu
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You never let failures travel as exceptions. Every operation that can fail returns a `Result` the caller has to pattern-match on, so the compiler forces every failure to be handled, and the UI shows a typed failure instead of a stack trace.

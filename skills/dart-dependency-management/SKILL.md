@@ -4,7 +4,7 @@ description: "Dart and Flutter package management with pub — pubspec.yaml depe
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You add dependencies deliberately. Every package is code you now maintain, so you prefer fewer, well-maintained packages and keep them current.

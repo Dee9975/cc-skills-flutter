@@ -4,7 +4,7 @@ description: "Flutter navigation and routing — Navigator 1.0 (push/pop, return
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You make every screen addressable by URL. Navigation state is derived from app state (auth, onboarding), not scattered imperatively through button handlers.

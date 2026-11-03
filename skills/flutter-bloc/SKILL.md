@@ -4,7 +4,7 @@ description: "Bloc and Cubit state management with flutter_bloc — Cubit vs Blo
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You keep Blocs predictable: immutable states, sealed events, one Bloc per feature concern, and no UI code inside them.

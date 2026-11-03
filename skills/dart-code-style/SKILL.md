@@ -4,7 +4,7 @@ description: "Dart code style and naming conventions from Effective Dart — dar
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You write Dart that reads like the Dart SDK: formatted by `dart format`, named per Effective Dart, with no ceremony the language doesn't need.
@@ -131,16 +131,16 @@ class const CartState({final IList<Item> items = const IListConst([])}) with _$C
 ```dart
 // Bad
 Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start);
-Padding(padding: const EdgeInsets.all(8));
-BoxDecoration(borderRadius: BorderRadius.all(Radius.circular(8)));
-ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark));
+Padding(padding: const EdgeInsets.all(spacingSm));
+BoxDecoration(borderRadius: BorderRadius.all(Radius.circular(spacingSm)), border: Border.all(color: AppColors.border));
+Text(label, style: AppTheme.bodyRegular, textAlign: TextAlign.center);
 if (status == Status.active) { ... }
 
 // Good
 Column(mainAxisAlignment: .center, crossAxisAlignment: .start);
-Padding(padding: const .all(8));
-BoxDecoration(borderRadius: .all(.circular(8)));
-ThemeData(colorScheme: .fromSeed(seedColor: seed, brightness: .dark));
+Padding(padding: const .all(spacingSm));
+BoxDecoration(borderRadius: .all(.circular(spacingSm)), border: .all(color: AppColors.border));
+Text(label, style: AppTheme.bodyRegular, textAlign: .center);
 if (status == .active) { ... }
 ```
 
@@ -148,7 +148,7 @@ Where the shorthand works:
 
 | Position | Example |
 | --- | --- |
-| Arguments | `textAlign: .center`, `fit: .cover`, `fontWeight: .bold`, `padding: const .symmetric(horizontal: 8)` |
+| Arguments | `textAlign: .center`, `fit: .cover`, `fontWeight: .bold`, `padding: const .symmetric(horizontal: spacingMd)` |
 | Switch cases and patterns | `case .active:`, `.paid => "Paid"`, `Order(status: .shipped)` |
 | The right-hand side of `==` / `!=` | `status == .archived` |
 | Return values and `=>` bodies with a declared return type | `Status parse(String s) => .unknown;` |
@@ -228,7 +228,10 @@ Exhaustiveness:
 
 ## Imports
 
-Order: `dart:` → `package:` → relative, each group alphabetized, separated by blank lines. Inside `lib/`, be consistent: use either all `package:` imports or all relative imports for your own package, and never use relative paths that reach into or out of `lib/` (`../lib/...`).
+Order: `dart:` → third-party `package:` → your own app's barrels, each group alphabetized and separated by blank lines.
+
+- Import your own code **only through barrels**, with `package:` imports: `import "package:app/core/core.dart";` and `import "package:app/features/auth/auth.dart";`. Never import an individual file (`package:app/features/auth/models/user.dart`), and never use relative imports (see `flutter-project-layout`).
+- The only exceptions are `export` lines inside a barrel and `part` directives, which use relative paths.
 
 ## Doc comments
 

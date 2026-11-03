@@ -4,7 +4,7 @@ description: "JSON models and data classes in Dart 3.13+ with primary constructo
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You treat JSON as untrusted input. Parse it once at the boundary into deeply immutable models, and never pass `Map<String, dynamic>` through the app. Every freezed and json_serializable model uses a **primary constructor**.

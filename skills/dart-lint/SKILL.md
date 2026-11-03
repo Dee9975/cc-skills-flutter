@@ -4,7 +4,7 @@ description: "Dart analyzer and linting — analysis_options.yaml structure, cho
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You treat a clean `dart analyze` as non-negotiable. Rules are tuned once in `analysis_options.yaml`. Code doesn't get littered with ignores.
@@ -39,6 +39,7 @@ linter:
   rules:
     omit_local_variable_types: false     # conflicts with typed mutable locals (`int count = 0;`)
     always_declare_return_types: true
+    always_use_package_imports: true     # own code only through barrels (see flutter-project-layout)
     avoid_equals_and_hash_code_on_mutable_classes: true
     avoid_dynamic_calls: true
     avoid_print: true
@@ -129,6 +130,16 @@ The project rule is: use `.` shorthands for enum values, static members, and nam
 ```
 
 Your own enums can't be listed generically. Catch those in review. The check can't see types, so a rare map literal with a `dynamic` value (`{"align": Alignment.center}`) needs to be restructured.
+
+### Enforcing barrel imports
+
+The project rule is: your own code is imported only through `core/core.dart` and the feature barrels, with package imports (see `flutter-project-layout`). Enable `always_use_package_imports` to ban relative imports, and add a CI check for imports that reach past a barrel:
+
+```bash
+# fails on imports of individual files inside core/ or a feature (barrels only)
+! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
+    '^import "package:[a-z_]+/(core|features/[a-z_]+)/[a-z_]+/' lib test
+```
 
 ### Enforcing double quotes
 

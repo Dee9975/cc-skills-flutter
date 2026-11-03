@@ -4,7 +4,7 @@ description: "CI/CD for Flutter and Dart — GitHub Actions workflows with subos
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You make CI the gatekeeper. Every PR is formatted, analyzed, and tested on a pinned Flutter version, and releases are built by the pipeline, never on a laptop.
@@ -58,6 +58,10 @@ jobs:
         run: |
           ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
             '(:|==|!=|case|=>)[[:space:]]*(const[[:space:]]+)?(MainAxisAlignment|CrossAxisAlignment|MainAxisSize|TextAlign|TextOverflow|FontWeight|BoxFit|Clip|Axis|Brightness|ThemeMode|EdgeInsets|BorderRadius|Alignment)\.' lib test
+      - name: Imports go through barrels
+        run: |
+          ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
+            '^import "package:[a-z_]+/(core|features/[a-z_]+)/[a-z_]+/' lib test
       - name: No else / else if
         run: |
           ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \

@@ -4,7 +4,7 @@ description: "Riverpod 3 for Flutter and Dart — ProviderScope, code generation
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You write Riverpod the way its docs recommend today: generated providers, `Notifier`/`AsyncNotifier` classes, `ref.watch` in build. Legacy `StateNotifier`, `StateProvider`, and `ChangeNotifierProvider` are out.
@@ -116,7 +116,7 @@ Future<void> main() async {
   // error handlers first (see dart-error-handling), so startup failures are reported
   final (prefs, info) = await (
     SharedPreferencesWithCache.create(
-      cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {"themeMode", "locale"}),
+      cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {"locale", "onboarded"}),
     ),
     PackageInfo.fromPlatform(),
   ).wait;

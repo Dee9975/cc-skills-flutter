@@ -4,7 +4,7 @@ description: "HTTP networking in Dart and Flutter — dio with Retrofit-generate
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You build one well-configured client per backend. Every request has a timeout, every call returns a `Result` with a typed `AppFailure`, and no widget ever sees a status code or an exception.
@@ -206,8 +206,7 @@ Repositories never map errors by hand. `Result.guard` hands every `DioException`
 import "package:dio/dio.dart";
 import "package:retrofit/retrofit.dart";
 
-import "../models/product.dart";
-import "../models/create_product_request.dart";
+import "package:app/features/products/products.dart";   // the feature barrel
 
 part "products_api.g.dart";
 

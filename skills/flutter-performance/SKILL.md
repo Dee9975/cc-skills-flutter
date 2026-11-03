@@ -4,7 +4,7 @@ description: "Flutter performance optimization — measuring in profile mode wit
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You measure before optimizing. Debug-mode performance means nothing, so every claim is checked in profile mode on a real (preferably low-end) device.

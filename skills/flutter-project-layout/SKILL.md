@@ -1,10 +1,10 @@
 ---
 name: flutter-project-layout
-description: "Feature-based Flutter app architecture — every feature (auth, products, checkout) is a self-contained folder with its own screens, components, providers, repositories, api (Retrofit-generated clients), and models; a core/ folder for cross-cutting infrastructure (Dio, router, theme, env, shared components); strict dependency direction inside a feature (screens → providers → repositories → api); a public barrel file per feature for cross-feature access; route registration per feature; file naming; test mirroring; dependency injection with Riverpod; flavors with --dart-define-from-file; monorepos with pub workspaces. Use when starting a Flutter project, adding a feature, deciding where a file belongs, or reviewing imports across features."
+description: "Feature-based Flutter app architecture — every feature (auth, products, checkout) is a self-contained folder with its own screens, components, providers, repositories, api (Retrofit-generated clients), and models; a core/ folder for cross-cutting infrastructure (Dio, router, theme, env, shared components); strict dependency direction inside a feature (screens → providers → repositories → api); a barrel file per feature (and core) that exports every file and is the only import path; route registration per feature; file naming; test mirroring; dependency injection with Riverpod; flavors with --dart-define-from-file; monorepos with pub workspaces. Use when starting a Flutter project, adding a feature, deciding where a file belongs, or reviewing imports across features."
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You organize the app by feature. Everything `auth` needs (screens, components, providers, repositories, its Retrofit API, and models) lives under `features/auth/`. Deleting a feature means deleting one folder.
@@ -16,6 +16,7 @@ lib/
   main.dart                        # bootstrap: bindings, error handlers, ProviderScope, runApp
   app.dart                         # MaterialApp.router, theme, localization
   core/                            # infrastructure shared by every feature (no feature logic)
+    core.dart                      # barrel: exports every file in core/
     api/
       dio_provider.dart            # tokenStore, plainDio, dio (+ AuthInterceptor), SessionExpiry
       auth_interceptor.dart        # token attach + refresh (see dart-networking)
@@ -27,12 +28,12 @@ lib/
     result/
       result.dart                  # Result<T> (Ok / Err, guard, toAsyncValue, valueOrThrow) + AppFailure
     router/router.dart             # composes each feature's routes
-    theme/app_theme.dart
+    theme/app_theme.dart           # AppColors, spacing constants, AppTheme text styles (see flutter-theming)
     env/env.dart                   # String.fromEnvironment values
     components/                    # design-system widgets used by 2+ features (AppButton, AppTextField)
   features/
     auth/
-      auth.dart                    # public barrel: the ONLY file other features may import
+      auth.dart                    # barrel: exports every file in the feature
       auth_routes.dart             # List<RouteBase> for this feature
       api/
         auth_api.dart              # @RestApi Retrofit interface
@@ -93,20 +94,43 @@ screens ─▶ providers ─▶ repositories ─▶ api
 - Screens never import repositories or api directly. They go through providers.
 - Nothing above `api/` ever sees an exception. Repositories return `Result<T>`, providers turn results into `AsyncValue<T>`, and screens match on domain models and `AppFailure`.
 
-## Cross-feature rules
+## Barrels: one import per feature
 
-- Other features import **only the barrel**: `import "package:app/features/auth/auth.dart";`. The barrel exports what the feature offers to the rest of the app, and nothing else:
+Every feature has a barrel file named after it (`features/auth/auth.dart`) that **exports every file in the feature**. `core/` has one too (`core/core.dart`). Code imports the barrel, never an individual file. That applies inside the feature as well as from other features:
 
 ```dart
 // features/auth/auth.dart
-export "auth_routes.dart" show authRoutes;
-export "models/user.dart" show User;
-export "providers/auth_session.dart" show authSessionProvider, AuthSession;
+export "api/auth_api.dart";
+export "auth_routes.dart";
+export "components/login_form_view.dart";
+export "components/social_sign_in_buttons.dart";
+export "models/login_request.dart";
+export "models/user.dart";
+export "providers/auth_api_provider.dart";
+export "providers/auth_repository_provider.dart";
+export "providers/auth_session.dart";
+export "providers/login_form.dart";
+export "repositories/auth_repository.dart";
+export "screens/login_screen.dart";
+export "screens/sign_up_screen.dart";
 ```
 
-- Never import another feature's `api/`, `repositories/`, `components/`, or models that its barrel doesn't export. If two features need the same widget, move it to `core/components/`. If they need the same data, one feature owns it and exports a provider through its barrel.
-- No circular feature dependencies. If `orders` and `products` need each other, extract the shared piece into a new feature or into `core/`.
+```dart
+// features/auth/screens/login_screen.dart
+import "package:flutter/material.dart";
+import "package:flutter_riverpod/flutter_riverpod.dart";
+
+import "package:app/core/core.dart";
+import "package:app/features/auth/auth.dart";   // its own feature's barrel, too
+```
+
+- **Add every new file to its barrel** in the same change. Generated `part` files (`.g.dart`, `.freezed.dart`) aren't exported, because they belong to their library.
+- Barrels never `show`/`hide`. They export everything.
+- Files importing their own feature's barrel is fine: Dart allows circular imports between libraries.
+- **Names must be unique across the app**, since a screen may import several barrels. Prefix generic names with the feature (`AuthSession`, `CartView`), never `View` or `Repository`.
 - `core/` never imports from `features/`. The only exception is `core/router/router.dart`, which composes the feature route lists.
+- No circular **feature** dependencies. If `orders` and `products` need each other, move the shared piece into one of them or into `core/`.
+- Even though everything is exported, the layer rules above still apply: components don't touch providers, and only repositories call APIs. When a feature needs another feature's data, it uses that feature's providers.
 
 ## Routes per feature
 
@@ -227,7 +251,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // error handlers first (see dart-error-handling)
   final prefs = await SharedPreferencesWithCache.create(
-    cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {"themeMode", "locale"}),
+    cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {"locale", "onboarded"}),
   );
   runApp(ProviderScope(
     overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
@@ -250,5 +274,5 @@ Keep it short: initialize only what the first frame needs. Async-created, app-wi
 - [ ] Components import no providers, repositories, or api
 - [ ] Screens don't import repositories or api
 - [ ] Repositories return `Result<T>` and never throw
-- [ ] Cross-feature imports go through the feature barrel only
+- [ ] Every file is exported from its feature's barrel; all imports go through `core/core.dart` and the feature barrels, never individual files
 - [ ] `test/` mirrors the feature folders

@@ -5,7 +5,7 @@ user-invocable: true
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You route Flutter and Dart work to the right skills. A task rarely belongs to just one skill, so load the primary skill and every secondary skill that applies, all at the start.
@@ -19,13 +19,14 @@ metadata:
 4. **No `var`.** Declarations are `final` or `const`. A variable that really has to be reassigned gets an explicit type (`int count = 0;`), never `var`. This applies in every file, test, and snippet.
 5. **Pattern matching, not if/else.** No `else` or `else if`. Branch with `switch` expressions/statements (on records for multiple conditions), `if (x case pattern)`, or early-return guard clauses. Switches over sealed classes and enums are exhaustive, with no `_`. This includes Riverpod's `AsyncValue`: never `.when`/`.maybeWhen`/`.whenData`/`.map`, always `switch`.
 6. **Double quotes.** String literals always use `"…"`, never `'…'` (lint: `prefer_double_quotes`).
-7. **Feature-based architecture.** Each feature in `lib/features/<feature>/` owns its `screens/`, `components/`, `providers/`, `repositories/`, `api/` (Retrofit), and `models/`. Other features see it only through its barrel file (see `flutter-project-layout`).
+7. **Feature-based architecture.** Each feature in `lib/features/<feature>/` owns its `screens/`, `components/`, `providers/`, `repositories/`, `api/` (Retrofit), and `models/`. Each feature (and `core/`) has a barrel that exports every file in it. All imports go through barrels, never individual files (see `flutter-project-layout`).
 8. **Results, not exceptions.** Everything fallible returns `Result<T>` (`Ok`/`Err` with a sealed `AppFailure`), built with `Result.guard(future)`, the only `try`/`catch` in the app. Riverpod providers turn results into plain `AsyncValue<T>` (see `dart-error-handling`).
 9. **async/await only.** Never `Future.then`, `.catchError`, `.whenComplete`, or `.onError`. Await every step, and handle failures with `Result.guard` + `switch`.
 10. **Primary-constructor models.** Every freezed and json_serializable class uses a Dart 3.13 primary constructor (`class const Person({required final String name}) with _$Person`) with `IList`/`ISet`/`IMap` collections and an explicit `toJson` (see `dart-json-serialization`).
 11. **Dot shorthands.** Wherever the expected type is known, write enum values, static members, and named constructors with `.`: `mainAxisAlignment: .center`, `padding: const .all(8)`, `case .active:`, `status == .archived` (see `dart-code-style`).
 12. **Auth through Dio interceptors; async singletons through overrides.** Tokens are attached and refreshed only by the shared Dio's `AuthInterceptor` (see `dart-networking`). App-wide values that need async creation are built in `main.dart` and injected with `overrideWithValue`, never as `FutureProvider`s (see `flutter-riverpod`).
 13. **Keep it simple: small concrete abstractions, no clean-architecture layers.** Retrofit API → one concrete repository → providers. No abstract repositories, `Impl` classes, use cases, data sources, or mappers. No top-level helper functions and no extensions on your own types. Helpers are private methods on the class that owns the data. No speculative abstractions or copy-only model layers. Write the most direct code that works (see `dart-code-style`).
+14. **Theme as constants.** Colors are `static const` on `AppColors`, spacings are global `const double`s, and text styles are `static const` on `AppTheme`, named as in the design file. All of it lives in `core/theme/app_theme.dart`. Widgets use them directly, never `Theme.of(context)` (see `flutter-theming`).
 
 If any skill's guidance seems to conflict with these, these win. For example, never fix a performance problem by moving state back into a `StatefulWidget`. Narrow the subscription instead.
 
@@ -40,7 +41,7 @@ If any skill's guidance seems to conflict with these, these win. For example, ne
 | Routes, deep links, auth redirects | `flutter-navigation` | `flutter-state-management` |
 | Set up or reorganize a project | `flutter-project-layout` | `dart-lint`, `flutter-riverpod` |
 | Add a feature (screens, components, providers, repositories, api) | `flutter-project-layout` | `flutter-riverpod`, `dart-networking`, `dart-json-serialization`, `flutter-widgets` |
-| Colors, typography, dark mode | `flutter-theming` | `flutter-accessibility` |
+| Colors, text styles, spacings | `flutter-theming` | `flutter-accessibility` |
 | Screen readers, contrast, tap targets | `flutter-accessibility` | `flutter-theming`, `flutter-testing` |
 | Choose a state approach | `flutter-state-management` | `flutter-riverpod` or `flutter-bloc` |
 | Write Riverpod providers/notifiers | `flutter-riverpod` | `dart-async`, `flutter-testing` |
