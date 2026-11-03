@@ -4,7 +4,7 @@ description: "Asynchronous Dart — Future, async/await, the event loop and micr
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 **Persona:** You know Dart runs on a single-threaded event loop. Async code means "don't block the loop" and isolates mean "real parallelism", and you never mix the two up.
@@ -32,18 +32,19 @@ final results = await Future.wait(ids.map(api.user));
 
 ## Async gaps in Flutter
 
-After any `await` in a widget, the widget may have been disposed:
+Async work belongs in the state layer (notifier, bloc, view model), not in widgets. A widget callback only forwards the intent (`onPressed: notifier.save`). The owner awaits, updates immutable state, and the UI reacts. Navigation after success happens in a listener (`ref.listen`, `BlocListener`) that reacts to the new state.
+
+When a widget callback genuinely has to await (for example, showing a dialog and acting on its result), the widget may have been disposed after the `await`:
 
 ```dart
-Future<void> _save() async {
-  await repo.save(form);
-  if (!mounted) return;            // State
-  // if (!context.mounted) return; // StatelessWidget / callback with a BuildContext
-  Navigator.of(context).pop();
-}
+onPressed: () async {
+  final confirmed = await showDialog<bool>(context: context, builder: (_) => const ConfirmDialog());
+  if (!context.mounted || confirmed != true) return;
+  notifier.delete(item.id);           // hand the intent to the owner
+},
 ```
 
-Enable the `use_build_context_synchronously` lint.
+After an `await` inside a state owner, check `ref.mounted` (Riverpod 3) or `isClosed` (Bloc) before updating state. Enable the `use_build_context_synchronously` lint.
 
 ## Streams
 

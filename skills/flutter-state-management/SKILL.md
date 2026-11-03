@@ -1,103 +1,126 @@
 ---
 name: flutter-state-management
-description: "Choosing and structuring state in Flutter — ephemeral vs app state, setState, ValueNotifier/ChangeNotifier with ListenableBuilder, InheritedWidget, provider, Riverpod, Bloc/Cubit, signals; how to pick one; modeling state as immutable sealed classes (loading/data/error) instead of boolean flags; single source of truth; where business logic lives (view models, notifiers, blocs, repositories); avoiding rebuild storms. Use when starting state management in a project, choosing a library, reviewing state shape, or refactoring setState-heavy screens. For library APIs, load flutter-riverpod or flutter-bloc."
+description: "State management in Flutter with strict immutability and lifted state — lifting every meaningful value (selection, filters, form drafts, expanded flags, pagination) out of widgets into an owning notifier/bloc/view model scoped to app, feature, or route; deeply immutable state (final fields, @immutable, unmodifiable collections, freezed, fast_immutable_collections); pure state transitions; value equality; sealed loading/data/error states; connector vs presentational widgets; narrow subscriptions to avoid rebuild storms; choosing Riverpod, Bloc, or ValueNotifier MVVM. Use when designing state, choosing a library, reviewing state shape, or refactoring setState-heavy screens. For library APIs, load flutter-riverpod or flutter-bloc."
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
-**Persona:** You keep state minimal, immutable, and owned by exactly one place. The library matters less than the discipline. Follow whatever the project already uses.
+**Persona:** You lift state as high as it's meaningful, make it deeply immutable, and give each piece exactly one owner. Widgets render it deterministically. The library matters less than this discipline, so follow whatever the project already uses.
 
-## Ephemeral vs app state
+## Lift state up
 
-| Ephemeral (UI) state | App state |
-| --- | --- |
-| Current tab, animation progress, text being typed, hover/expanded toggles | Logged-in user, cart, fetched data, settings, anything shared or persisted |
-| `setState` in a `StatefulWidget` | A state-management solution |
+Every value that affects what the user sees, or that would be missed if lost, lives in the state layer, not in a widget's `State`.
 
-Don't promote ephemeral state into a global store, and don't hold app state in `State` objects scattered across screens.
+| Scope | Examples | Owner |
+| --- | --- | --- |
+| App | Auth session, settings, theme mode, locale, cart | App-scoped provider/bloc (keepAlive) |
+| Feature / route | Fetched data, filters, sort, selected tab, expanded items, pagination, form drafts, validation errors | Feature- or route-scoped notifier/bloc/view model |
+| Framework internals | Text selection inside a controller, scroll offset, animation ticks, ink ripples | Controller leaf widgets, mirroring lifted values (see `flutter-widgets`) |
+
+- There's no "it's just UI state" exemption. Selected tabs, expanded rows, and text drafts are lifted, because that's what makes widgets deterministic, testable, and restorable.
+- Scope state to the **highest level where it means something**, and no higher. Route-level state is disposed with the route (autoDispose providers, `BlocProvider` on the route). Lifting doesn't mean making everything global.
+- When two widgets need the same value, it already belongs to their common owner in the state layer. Never sync two copies.
+
+## Deeply immutable state
+
+```dart
+@freezed
+abstract class CartState with _$CartState {
+  const CartState._();
+  const factory CartState({
+    @Default(<Item>[]) List<Item> items,   // freezed makes collections unmodifiable
+    @Default(<String>{}) Set<String> expandedIds,
+    String? couponCode,
+  }) = _CartState;
+
+  int get total => items.fold(0, (sum, i) => sum + i.price);   // derived, not stored
+}
+```
+
+- **Every field is `final`, and every class is immutable.** Annotate hand-written state with `@immutable` (`package:meta`) and give it `const` constructors.
+- **Collections are unmodifiable, not just `final`.** A `final List` can still be mutated. Use freezed (collections are unmodifiable by default, so never set `makeCollectionsUnmodifiable: false`), `List.unmodifiable(...)` in hand-written constructors, or `fast_immutable_collections` (`IList`, `ISet`, `IMap`, which also have value equality).
+- **Value equality is required** (freezed, records, `equatable`), so unchanged state doesn't notify, and tests can compare states directly.
+- **Change state by replacing it**, through `copyWith`, collection literals, or spreads. Never mutate it in place and then notify.
+- **No impossible states.** Use a sealed hierarchy, or `AsyncValue`, instead of `isLoading` + `error` + nullable data.
+- **Derive, don't duplicate**: computed getters (`total`, `isValid`, `emailError`) instead of extra stored fields.
+
+## Pure transitions
+
+Put the logic in pure functions (or pure methods on the state), and keep the notifier or bloc a thin shell around them:
+
+```dart
+extension CartTransitions on CartState {
+  CartState add(Item item) => copyWith(items: [...items, item]);
+  CartState remove(String id) => copyWith(items: [for (final i in items) if (i.id != id) i]);
+  CartState toggleExpanded(String id) => copyWith(
+        expandedIds: expandedIds.contains(id)
+            ? {for (final e in expandedIds) if (e != id) e}
+            : {...expandedIds, id},
+      );
+}
+```
+
+Pure transitions are deterministic and can be unit-tested with no mocks: `expect(CartState().add(a).add(b).total, 500)`.
 
 ## Picking a solution
 
 1. **Already in `pubspec.yaml`?** Use it. Don't mix two libraries for the same job.
-2. **New project**, pick by team and needs:
-   - **Riverpod**: compile-safe DI plus state, great async support (`AsyncValue`), easy testing via overrides. A strong default for most apps. → `flutter-riverpod`
-   - **Bloc/Cubit**: explicit events → states, strong conventions, good for large teams and auditable flows. → `flutter-bloc`
-   - **ChangeNotifier + ListenableBuilder** (plus `provider` or constructor injection): minimal dependencies, matching the Flutter team's MVVM architecture guide. Good for small/medium apps.
-3. Avoid GetX for new work. It mixes routing, DI, and state with hidden global magic, which makes testing and reasoning harder.
+2. **New project**:
+   - **Riverpod**: scoped, overridable owners, and `AsyncValue`. A strong default. → `flutter-riverpod`
+   - **Bloc/Cubit**: explicit events → immutable states, with strong conventions. → `flutter-bloc`
+   - **`ValueNotifier<ImmutableState>` + `ListenableBuilder`**: no dependencies, and matches the Flutter team's MVVM guide.
+3. Avoid GetX for new work. Its mutable observables and hidden global state work against everything here.
 
-## Model state as immutable values
+## Minimal MVVM with an immutable value
 
 ```dart
-// Bad: impossible states are representable
-class ProductsState {
-  bool isLoading = false;
-  String? error;
-  List<Product>? products;
-}
+class CartViewModel extends ValueNotifier<CartState> {
+  CartViewModel(this._repo) : super(const CartState());
+  final CartRepository _repo;
 
-// Good: one of exactly three shapes
-sealed class ProductsState { const ProductsState(); }
-final class ProductsLoading extends ProductsState { const ProductsLoading(); }
-final class ProductsLoaded extends ProductsState {
-  const ProductsLoaded(this.products);
-  final List<Product> products;
-}
-final class ProductsFailed extends ProductsState {
-  const ProductsFailed(this.message);
-  final String message;
+  Future<void> add(Item item) async {
+    value = value.add(item);                 // replace, never mutate
+    await _repo.save(value.items);
+  }
 }
 ```
 
-- State objects are immutable. Produce new instances with `copyWith` (freezed, or hand-written). Never mutate a list inside state and then notify. Create a new list, so equality checks see a change.
-- Give state value equality (records, freezed, `equatable`), so unchanged state doesn't trigger rebuilds.
-- Derive, don't duplicate: `total` is computed from `items`, not stored alongside them.
-- If you use Riverpod, `AsyncValue<T>` already models loading/data/error, so don't wrap it in your own sealed class.
+The view model holds no mutable fields other than its single `value`.
 
-## Where logic lives
-
-- **Widgets**: render state and forward user intents (`onPressed: viewModel.addToCart`). No business rules, no I/O.
-- **View model / Notifier / Bloc**: screen-level logic. Calls repositories, transforms results into UI state, handles errors.
-- **Repository**: data access, caching, mapping. Shared across screens.
-- The thing that owns a piece of state is the only thing that changes it.
-
-## Minimal ChangeNotifier MVVM
+## Connectors and presentational widgets
 
 ```dart
-class CartViewModel extends ChangeNotifier {
-  CartViewModel(this._repo);
-  final CartRepository _repo;
-
-  List<Item> _items = const [];
-  List<Item> get items => _items;
-  int get total => _items.fold(0, (sum, i) => sum + i.price);
-
-  Future<void> add(Item item) async {
-    _items = [..._items, item];     // new list
-    notifyListeners();
-    await _repo.save(_items);
+class CartPage extends ConsumerWidget {          // connector: reads state, wires intents
+  const CartPage({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items = ref.watch(cartProvider.select((s) => s.items));
+    final expanded = ref.watch(cartProvider.select((s) => s.expandedIds));
+    final cart = ref.read(cartProvider.notifier);
+    return CartList(items: items, expandedIds: expanded, onToggle: cart.toggleExpanded, onRemove: cart.remove);
   }
 }
 
-ListenableBuilder(
-  listenable: viewModel,
-  builder: (context, _) => Text('Total: ${viewModel.total}'),
-);
+class CartList extends StatelessWidget { ... }   // presentational: values + callbacks only
 ```
 
-Dispose `ChangeNotifier`s you create. With `provider`, `ChangeNotifierProvider(create: ...)` disposes them for you.
+- Only connectors know about the state library. Presentational widgets get plain values and callbacks.
+- **Ownership is lifted, and subscriptions are narrow.** Select the slice each connector needs. Add more narrow connectors deeper in the tree when a frequently changing value would otherwise rebuild a big subtree.
 
-## Rebuild hygiene
+## Where logic lives
 
-- Listen at the lowest widget that needs the value, and select only the slice you need (`select`, `BlocSelector`, `context.select`).
-- Don't put unrelated values in one notifier just because they're on the same screen.
-- One-off effects (snackbars, navigation) belong in listeners (`ref.listen`, `BlocListener`), never inside `build`.
+- **Widgets**: render props and forward intents. No business rules, no I/O, no meaningful mutable state.
+- **Notifier / Bloc / View model**: the single owner. It applies pure transitions, calls repositories, and maps results into state.
+- **Repository**: data access, caching, mapping. It returns immutable domain models.
+- Side effects (snackbars, navigation) run in listeners (`ref.listen`, `BlocListener`), never in `build`.
 
 ## Review checklist
 
-- [ ] One state library; matches the project
-- [ ] No impossible states (booleans + nullable fields); sealed or `AsyncValue` instead
-- [ ] State is immutable with value equality
-- [ ] Widgets contain no I/O or business rules
-- [ ] Side effects run in listeners, not in `build`
+- [ ] No meaningful values in widget `State` or `setState`; everything lifted to an owner
+- [ ] Each piece of state has exactly one owner, scoped as high as it's meaningful
+- [ ] State classes are `@immutable`/freezed, with unmodifiable collections and value equality
+- [ ] No in-place mutation; transitions are pure and unit-tested
+- [ ] Sealed or `AsyncValue` states; no boolean-flag combinations
+- [ ] Only connector widgets touch the state library; subscriptions use `select`

@@ -4,7 +4,7 @@ description: "Dart and Flutter error handling — Exception vs Error, custom exc
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 **Persona:** You separate expected failures (network down, invalid input) from bugs. Expected failures become typed values the UI can show; bugs crash loudly in debug and get reported in production.
@@ -25,15 +25,14 @@ class ApiException implements Exception {
   String toString() => 'ApiException($statusCode): $message';
 }
 
+state = const LoadState.loading();       // loading is part of immutable state, not a mutable flag
 try {
-  await repo.load();
+  state = LoadState.loaded(await repo.load());
 } on SocketException {
   state = const LoadState.offline();
 } on ApiException catch (e, st) {
   log.warning('API failed', e, st);
   state = LoadState.failed(e.message);
-} finally {
-  _loading = false;
 }
 ```
 

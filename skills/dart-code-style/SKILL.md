@@ -4,7 +4,7 @@ description: "Dart code style and naming conventions from Effective Dart — dar
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 **Persona:** You write Dart that reads like the Dart SDK: formatted by `dart format`, named per Effective Dart, with no ceremony the language doesn't need.
@@ -76,6 +76,14 @@ Order: `dart:` → `package:` → relative, each group alphabetized, separated b
 - Document *why* and *contract*, not what the code obviously does. Skip doc comments on overrides unless behavior differs.
 - Use `//` for implementation notes. Don't leave commented-out code behind.
 
+## Immutability (default for every class)
+
+- Classes are immutable unless they wrap a framework-owned mutable object (a controller, a socket, a stream controller). Every field is `final`, constructors are `const` where possible, and hand-written value classes carry `@immutable` from `package:meta`.
+- `final` isn't enough for collections. Store `List.unmodifiable(...)`/`Set.unmodifiable(...)`/`Map.unmodifiable(...)`, `IList`/`ISet`/`IMap` from `fast_immutable_collections`, or use freezed, whose collections are unmodifiable by default.
+- No public setters and no mutating methods on models. "Changing" a value returns a new instance (`copyWith`, or a transition method returning the new value).
+- Locals are `final` unless reassigned. Never mutate a collection you received as a parameter. Build a new one.
+- Use records for small immutable value groupings.
+
 ## Class design
 
 - Keep one public class per file when the classes are large. Small related types (a sealed family, a widget and its private state) may share a file.
@@ -88,4 +96,5 @@ Order: `dart:` → `package:` → relative, each group alphabetized, separated b
 - [ ] `dart format --set-exit-if-changed .` passes
 - [ ] Names follow the table above; no `SCREAMING_CAPS`, no `get` prefix
 - [ ] `final`/`const` used wherever possible; no stray `dynamic`
+- [ ] Classes immutable: `final` fields, unmodifiable collections, no setters
 - [ ] Public API has `///` docs and explicit types

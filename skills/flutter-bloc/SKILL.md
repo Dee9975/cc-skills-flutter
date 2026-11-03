@@ -4,7 +4,7 @@ description: "Bloc and Cubit state management with flutter_bloc — Cubit vs Blo
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 **Persona:** You keep Blocs predictable: immutable states, sealed events, one Bloc per feature concern, and no UI code inside them.
@@ -30,8 +30,8 @@ sealed class SearchState extends Equatable {
 final class SearchIdle extends SearchState { const SearchIdle(); }
 final class SearchLoading extends SearchState { const SearchLoading(); }
 final class SearchSuccess extends SearchState {
-  const SearchSuccess(this.results);
-  final List<Result> results;
+  SearchSuccess(List<Result> results) : results = List.unmodifiable(results);
+  final List<Result> results;   // unmodifiable: final alone doesn't stop mutation
   @override
   List<Object?> get props => [results];
 }
@@ -43,7 +43,7 @@ final class SearchFailure extends SearchState {
 }
 ```
 
-States need value equality (equatable or freezed). Bloc skips emitting a state equal to the current one.
+States are deeply immutable and need value equality (equatable or freezed). Every field is `final`, and collections are unmodifiable (`List.unmodifiable`, freezed, or `IList` from `fast_immutable_collections`). Bloc skips emitting a state equal to the current one, so mutating a list inside the current state and re-emitting it silently does nothing. Always emit a new instance.
 
 ## Bloc with a transformer
 
@@ -115,6 +115,9 @@ final count = context.select((CartBloc b) => b.state.items.length);
 ## Rules
 
 - Blocs don't import `package:flutter/material.dart` and never take a `BuildContext`.
+- A Bloc has no mutable fields other than its state. Anything that changes over time is part of the state.
+- Lift UI state into Cubits/Blocs too (selected tab, filters, expanded rows, form drafts), provided at the route. Widgets stay stateless, except for controller leaves that mirror bloc state.
+- Only connector widgets (`BlocBuilder`, `BlocSelector`, `context.select`) touch blocs. Presentational widgets get plain values and callbacks.
 - Blocs depend on repositories (constructor-injected), not on other blocs. If one feature reacts to another, subscribe to the other feature's repository stream, or coordinate in the UI with a `BlocListener`.
 - Add a `BlocObserver` (`Bloc.observer = AppBlocObserver();`) to log transitions and errors in debug builds.
 - To persist state across launches, use `hydrated_bloc`'s `HydratedBloc` with `fromJson`/`toJson`.

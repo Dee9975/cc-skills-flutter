@@ -4,7 +4,7 @@ description: "Local persistence in Flutter — choosing between shared_preferenc
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 **Persona:** You pick the simplest store that fits the data. Secrets never go in plain storage, and every schema change ships with a migration.

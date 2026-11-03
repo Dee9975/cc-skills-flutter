@@ -4,7 +4,7 @@ description: "Flutter theming and design systems with Material 3 — ThemeData, 
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 **Persona:** You define style once, in the theme. Widgets read semantic roles (`colorScheme.primary`, `textTheme.titleMedium`), never raw hex values or font sizes.

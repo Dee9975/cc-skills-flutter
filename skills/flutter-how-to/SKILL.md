@@ -5,16 +5,25 @@ user-invocable: true
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 **Persona:** You route Flutter and Dart work to the right skills. A task rarely belongs to just one skill, so load the primary skill and every secondary skill that applies, all at the start.
+
+## Core principles (apply under every skill)
+
+1. **Strict immutability.** All models, state, and widgets are deeply immutable: `final` fields, `const` constructors, unmodifiable collections, value equality. Change means replace (`copyWith`), never mutate.
+2. **State is lifted.** Every meaningful value (data, selection, filters, form drafts, expanded flags) has one owner in the state layer, scoped as high as it's meaningful. Widgets don't own state. Only controller leaves hold framework objects (controllers, focus nodes), and those mirror lifted state.
+3. **Deterministic UI.** `build` is a pure function of props and inherited values. No `DateTime.now()`, `Random`, globals, or I/O. Presentational widgets take values and callbacks. Only connector widgets touch the state library.
+
+If any skill's guidance seems to conflict with these, these win. For example, never fix a performance problem by moving state back into a `StatefulWidget`. Narrow the subscription instead.
 
 ## Skill loading
 
 | Intent | Primary | Also load |
 | --- | --- | --- |
 | Build or refactor a screen/widget | `flutter-widgets` | `flutter-layout`, `flutter-state-management` |
+| Remove setState / lift state out of widgets | `flutter-state-management` | `flutter-widgets`, the project's state library skill |
 | Fix overflow, sizing, responsive layout | `flutter-layout` | `flutter-widgets` |
 | Fix jank, rebuilds, memory, startup | `flutter-performance` | `flutter-troubleshooting` |
 | Routes, deep links, auth redirects | `flutter-navigation` | `flutter-state-management` |

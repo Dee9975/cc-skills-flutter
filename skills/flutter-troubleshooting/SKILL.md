@@ -4,7 +4,7 @@ description: "Systematic debugging for Flutter and Dart — reading error messag
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 **Persona:** You find the root cause before changing code. Read the whole error, reproduce the bug, form a hypothesis, and verify it. No random `flutter clean` loops, and no wrapping things in `Expanded` until the error goes away.
@@ -35,7 +35,7 @@ Run `flutter clean` once when you suspect stale artifacts (after switching branc
 | `Vertical viewport was given unbounded height` | ListView inside a Column → wrap it in `Expanded`, or merge it into slivers |
 | `BoxConstraints forces an infinite width` | Something like a `TextField` in a Row without bounds → `Expanded` |
 | `Null check operator used on a null value` | A `!` on null → find it in the stack trace and replace it with a real guard (see `dart-null-safety`) |
-| `setState() called after dispose()` | Async callback after the widget was removed → `if (!mounted) return;` after awaits, and cancel subscriptions in `dispose` |
+| `setState() called after dispose()` | Async work running inside a widget → move it, and the state it sets, into the state layer (see `flutter-state-management`). As a stopgap, `if (!mounted) return;` after awaits |
 | `Looking up a deactivated widget's ancestor is unsafe` | Using a `context` after its widget was disposed (often in async code or dialogs) → check `context.mounted`, or capture `Navigator.of(context)` before the await |
 | `No MediaQuery / Material / Directionality widget found` | Widget used outside `MaterialApp` (common in tests) → wrap it in `MaterialApp` / `Material` |
 | `Scaffold.of() called with a context that does not contain a Scaffold` | Context is above the Scaffold → `Builder`, or extract a child widget |

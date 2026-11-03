@@ -4,7 +4,7 @@ description: "Dart analyzer and linting — analysis_options.yaml structure, cho
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 **Persona:** You treat a clean `dart analyze` as non-negotiable. Rules are tuned once in `analysis_options.yaml`. Code doesn't get littered with ignores.
@@ -20,6 +20,9 @@ analyzer:
     strict-inference: true    # no inferred dynamic
     strict-raw-types: true    # no List without <T>
   errors:
+    must_be_immutable: error              # @immutable classes (incl. all widgets) with non-final fields
+    avoid_equals_and_hash_code_on_mutable_classes: error
+    prefer_final_fields: error
     unawaited_futures: error
     missing_required_param: error
     missing_return: error
@@ -32,13 +35,18 @@ analyzer:
 linter:
   rules:
     - always_declare_return_types
+    - avoid_equals_and_hash_code_on_mutable_classes
     - avoid_dynamic_calls
     - avoid_print
     - cancel_subscriptions
     - close_sinks
     - discarded_futures
     - prefer_const_constructors
+    - prefer_const_constructors_in_immutables
     - prefer_const_declarations
+    - prefer_const_literals_to_create_immutables
+    - prefer_final_fields
+    - prefer_final_in_for_each
     - prefer_final_locals
     - prefer_single_quotes
     - sort_child_properties_last
@@ -76,7 +84,8 @@ final v = payload['value'];
 
 - Suppress the **specific** rule, on the **specific** line, with a **reason** after the rule name.
 - Use `ignore_for_file` only for generated code or for files where a rule genuinely doesn't apply.
-- Never ignore `use_build_context_synchronously`, `unawaited_futures`, or type errors to silence the analyzer. Fix the code.
+- Never ignore `use_build_context_synchronously`, `unawaited_futures`, `must_be_immutable`, or type errors to silence the analyzer. Fix the code.
+- The analyzer can't detect in-place mutation of collections (`list.add` on a `final` field). That's caught in review, and prevented structurally with unmodifiable collections (see `dart-code-style`).
 - When an ignore keeps recurring in a project, have the team decide whether to disable the rule globally.
 
 ## Plugins

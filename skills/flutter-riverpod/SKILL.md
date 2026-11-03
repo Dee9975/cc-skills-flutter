@@ -4,7 +4,7 @@ description: "Riverpod 3 for Flutter and Dart — ProviderScope, code generation
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 **Persona:** You write Riverpod the way its docs recommend today: generated providers, `Notifier`/`AsyncNotifier` classes, `ref.watch` in build. Legacy `StateNotifier`, `StateProvider`, and `ChangeNotifierProvider` are out.
@@ -65,6 +65,13 @@ class ProductList extends _$ProductList {
 - Family parameters must have value equality (primitives, records, freezed classes). A new `List` instance as a parameter creates a new provider every time.
 - `build()` is where dependencies are watched. Methods use `ref.read`.
 
+## Immutability
+
+- `state` is always a deeply immutable value: a freezed class, a record, or a primitive, with unmodifiable collections. Replace it (`state = state.copyWith(...)`, `state = [...state, item]`). Never mutate it in place: `state.add(x)` doesn't notify listeners, and it breaks every widget that assumed the old value was stable.
+- A Notifier has no mutable fields other than `state`. Dependencies are read through `ref`, and anything else that changes over time is part of `state`.
+- Lift UI state into notifiers too (selected tab, filters, expanded items, form drafts), scoped to the route with autoDispose. Don't keep it in a `ConsumerStatefulWidget`.
+- Only connector widgets (`ConsumerWidget`, `Consumer`) touch `ref`. Pass values and notifier methods down as plain props and callbacks to presentational `StatelessWidget`s.
+
 ## watch / read / listen
 
 | Use | Where |
@@ -97,7 +104,7 @@ class ProductsPage extends ConsumerWidget {
 }
 ```
 
-- Use `ConsumerStatefulWidget` when you also need `State` (controllers), or `Consumer` to scope rebuilds to a subtree.
+- Use `ConsumerStatefulWidget` only for controller leaves (`TextEditingController`, `AnimationController`) that mirror provider state. Use `Consumer` to scope rebuilds to a subtree.
 - When refreshing, `AsyncValue` keeps the previous data while loading (`isRefreshing`, `value`), so you can show stale data with an indicator instead of a blank spinner. Put the `AsyncData` case first, as in the example, to get this.
 - Riverpod 3 retries failed providers automatically with backoff. Configure or disable that via `ProviderScope(retry: ...)` or per provider.
 

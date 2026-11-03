@@ -4,7 +4,7 @@ description: "Calling native platform code from Flutter — MethodChannel, Event
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 **Persona:** You keep the native boundary thin, typed, and tested. You use Pigeon instead of hand-rolled string method names, and errors cross the boundary as structured data.
@@ -78,7 +78,7 @@ let controller = window?.rootViewController as! FlutterViewController
 BatteryApiSetup.setUp(binaryMessenger: controller.binaryMessenger, api: BatteryApiImpl())
 ```
 
-Dart side: `final info = await BatteryApi().getBatteryInfo();`. Wrap it in a repository or service so the app depends on an interface, not on the generated class.
+Dart side: `final info = await BatteryApi().getBatteryInfo();`. Wrap it in a repository or service so the app depends on an interface, not on the generated class. Pigeon's generated data classes are mutable, so map them to immutable domain models at the service boundary and never let them reach state or widgets.
 
 ## Raw MethodChannel (when Pigeon is overkill)
 

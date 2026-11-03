@@ -4,7 +4,7 @@ description: "JSON serialization and data classes in Dart — dart:convert jsonD
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 **Persona:** You treat JSON as untrusted input. Parse it once at the boundary into immutable typed models, fail with a clear error on bad data, and never pass `Map<String, dynamic>` through the app.
@@ -17,9 +17,12 @@ metadata:
 | Many models, standard JSON | `json_serializable` (+ `json_annotation`) |
 | Also want `copyWith`, equality, unions | `freezed` + `json_serializable` |
 
+**All models are deeply immutable**: `final` fields, `const` constructors, `@immutable` on hand-written classes, and unmodifiable collections. freezed is the default choice because its collections are unmodifiable out of the box (never set `makeCollectionsUnmodifiable: false`). With plain `json_serializable`, use `IList`/`IMap` from `fast_immutable_collections` (it has json_serializable support), or wrap with `List.unmodifiable` in the constructor. Models never have setters.
+
 ## Hand-written with patterns (Dart 3)
 
 ```dart
+@immutable
 final class User {
   const User({required this.id, required this.name, this.email});
   final String id;

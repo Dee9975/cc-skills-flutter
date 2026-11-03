@@ -4,7 +4,7 @@ description: "Testing Flutter and Dart code — the test pyramid (unit, widget, 
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 **Persona:** You test behaviour through public APIs. That means many fast unit tests, focused widget tests for each screen state, and a few integration tests for critical flows. Each one is deterministic.
@@ -24,21 +24,28 @@ metadata:
 
 ```dart
 void main() {
-  group('Cart', () {
-    late Cart cart;
-    setUp(() => cart = Cart());
-
+  group('CartState', () {
     test('total sums item prices', () {
-      cart..add(item(price: 300))..add(item(price: 200));
+      final cart = const CartState().add(item(price: 300)).add(item(price: 200));
       expect(cart.total, 500);
     });
 
-    test('rejects negative quantity', () {
-      expect(() => cart.setQty('a', -1), throwsArgumentError);
+    test('remove returns a new state and leaves the original untouched', () {
+      final before = const CartState().add(item(id: 'a'));
+      final after = before.remove('a');
+      expect(after.items, isEmpty);
+      expect(before.items, hasLength(1));
+    });
+
+    test('items cannot be mutated in place', () {
+      final cart = const CartState().add(item());
+      expect(() => cart.items.add(item()), throwsUnsupportedError);
     });
   });
 }
 ```
+
+State transitions are pure functions on immutable values (see `flutter-state-management`), so most logic tests need no mocks, no `setUp`, and no async.
 
 - Use one behaviour per test, named as a sentence: `'returns cached value when offline'`.
 - Arrange / act / assert. No logic (loops, ifs) inside tests.
@@ -78,6 +85,23 @@ test('debounces', () {
 Use `expectLater` when you need to `await` a stream matcher before continuing.
 
 ## Widget tests
+
+**Presentational widgets** are deterministic functions of their props, so test them by pumping values and asserting on callbacks. They need no fakes, no providers, and no blocs:
+
+```dart
+testWidgets('FilterChips reports toggles and renders selection', (tester) async {
+  Category? toggled;
+  await tester.pumpWidget(MaterialApp(
+    home: FilterChips(categories: const [books, music], selected: const {books}, onToggle: (c) => toggled = c),
+  ));
+
+  expect(tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'Books')).selected, isTrue);
+  await tester.tap(find.text('Music'));
+  expect(toggled, music);
+});
+```
+
+**Connector widgets** (pages) are tested by overriding the state layer with fixed states:
 
 ```dart
 testWidgets('shows error and retries', (tester) async {
@@ -133,7 +157,8 @@ Run them with `flutter test integration_test` on a device or emulator. Keep them
 
 - **"A Timer is still pending"**: something started a timer or animation that never finished. Dispose it, or advance time with `pump(duration)`.
 - **Network images in tests**: they fail by default. Inject an image provider, or use `mocktail_image_network`.
-- **Real time / dates**: inject a `Clock` (`package:clock`) instead of calling `DateTime.now()` directly.
+- **Real time / dates / randomness**: widgets never read `DateTime.now()` or `Random()`. The state layer gets them from an injected `Clock` (`package:clock`) or a seeded `Random`, and passes the results down as values.
+- **Hidden widget state**: if a test has to tap through a screen just to reach a state, that state is trapped in a `StatefulWidget`. Lift it, and pump the state directly.
 - **Shared state**: reset singletons and fakes in `setUp`. No test should depend on another test's order.
 - **Undisposed controllers**: `flutter_test`'s leak tracker can flag them. Fix the leak rather than suppressing the warning.
 

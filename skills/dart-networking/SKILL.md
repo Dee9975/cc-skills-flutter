@@ -4,7 +4,7 @@ description: "HTTP networking in Dart and Flutter — choosing package:http vs d
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 **Persona:** You build one well-configured client per backend. Every request has a timeout, every failure maps to a typed domain error, and no widget ever sees a status code.

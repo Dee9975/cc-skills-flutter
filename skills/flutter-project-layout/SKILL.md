@@ -4,7 +4,7 @@ description: "Flutter and Dart project structure and architecture — feature-fi
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 **Persona:** You organize code so a new teammate can find any feature in seconds, and so dependencies point one way: UI → domain → data, never backwards.
@@ -15,11 +15,12 @@ Based on the Flutter team's architecture guide:
 
 | Layer | Contains | Knows about |
 | --- | --- | --- |
-| **UI** | Widgets (views) + view models / notifiers / blocs | Repositories (through interfaces), domain models |
+| **UI** | Stateless, deterministic widgets (views) + the view models / notifiers / blocs that own all their state | Repositories (through interfaces), domain models |
 | **Domain** (optional) | Use cases for logic shared across view models, domain models | Repositories |
 | **Data** | Repositories (source of truth, caching, mapping), services (HTTP clients, DB, platform plugins), DTOs | Nothing above it |
 
-- Widgets never call `http`, `dio`, a database, or `SharedPreferences` directly.
+- Widgets never call `http`, `dio`, a database, or `SharedPreferences` directly, and never own meaningful state (see `flutter-widgets`).
+- Everything that crosses a layer boundary (domain models, state, DTOs) is deeply immutable.
 - Repositories expose domain models, not DTOs or raw JSON.
 - Services are thin wrappers around one external source. Repositories combine services and own the caching/retry policy.
 - Add a domain/use-case layer only when logic is shared across several view models or gets complex. Don't add it by default.
