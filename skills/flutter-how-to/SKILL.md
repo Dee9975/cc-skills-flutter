@@ -19,6 +19,7 @@ metadata:
 4. **No `var`.** Declarations are `final` or `const`. A variable that really has to be reassigned gets an explicit type (`int count = 0;`), never `var`. This applies in every file, test, and snippet.
 5. **Pattern matching, not if/else.** No `else` or `else if`. Branch with `switch` expressions/statements (on records for multiple conditions), `if (x case pattern)`, or early-return guard clauses. Switches over sealed classes and enums are exhaustive, with no `_`.
 6. **Double quotes.** String literals always use `"…"`, never `'…'` (lint: `prefer_double_quotes`).
+7. **Feature-based architecture.** Each feature in `lib/features/<feature>/` owns its `screens/`, `components/`, `providers/`, `repositories/`, `api/` (Retrofit), and `models/`. Other features see it only through its barrel file (see `flutter-project-layout`).
 
 If any skill's guidance seems to conflict with these, these win. For example, never fix a performance problem by moving state back into a `StatefulWidget`. Narrow the subscription instead.
 
@@ -31,13 +32,14 @@ If any skill's guidance seems to conflict with these, these win. For example, ne
 | Fix overflow, sizing, responsive layout | `flutter-layout` | `flutter-widgets` |
 | Fix jank, rebuilds, memory, startup | `flutter-performance` | `flutter-troubleshooting` |
 | Routes, deep links, auth redirects | `flutter-navigation` | `flutter-state-management` |
-| Set up or reorganize a project | `flutter-project-layout` | `dart-lint`, `flutter-state-management` |
+| Set up or reorganize a project | `flutter-project-layout` | `dart-lint`, `flutter-riverpod` |
+| Add a feature (screens, components, providers, repositories, api) | `flutter-project-layout` | `flutter-riverpod`, `dart-networking`, `dart-json-serialization`, `flutter-widgets` |
 | Colors, typography, dark mode | `flutter-theming` | `flutter-accessibility` |
 | Screen readers, contrast, tap targets | `flutter-accessibility` | `flutter-theming`, `flutter-testing` |
 | Choose a state approach | `flutter-state-management` | `flutter-riverpod` or `flutter-bloc` |
 | Write Riverpod providers/notifiers | `flutter-riverpod` | `dart-async`, `flutter-testing` |
 | Write Blocs/Cubits | `flutter-bloc` | `dart-async`, `flutter-testing` |
-| Call a REST API | `dart-networking` | `dart-json-serialization`, `dart-error-handling` |
+| Add a REST endpoint (Retrofit) | `dart-networking` | `dart-json-serialization`, `dart-error-handling`, `flutter-project-layout` |
 | Model JSON, freezed, codegen | `dart-json-serialization` | `dart-modernize` (sealed/records) |
 | Persist data locally / securely | `flutter-local-storage` | `dart-async`, `dart-error-handling` |
 | Futures, streams, isolates | `dart-async` | `dart-error-handling` |
@@ -65,7 +67,8 @@ Before choosing, check `pubspec.yaml`:
 
 - `flutter:` under `dependencies` → Flutter app or package; otherwise pure Dart (CLI/server/package): skip the `flutter-*` UI skills.
 - `environment.sdk` lower bound → which Dart features are allowed (see `dart-modernize`).
-- State libraries (`flutter_riverpod`, `hooks_riverpod`, `flutter_bloc`, `provider`), HTTP (`dio`, `http`), codegen (`freezed`, `json_serializable`, `build_runner`) → load the matching skills.
+- State libraries (`flutter_riverpod`, `hooks_riverpod`, `flutter_bloc`, `provider`), HTTP (`dio`, `retrofit`, `http`), codegen (`freezed`, `json_serializable`, `retrofit_generator`, `build_runner`) → load the matching skills.
+- `lib/features/*/` → follow the feature layout in `flutter-project-layout` for any new file.
 
 ## Configure mode
 

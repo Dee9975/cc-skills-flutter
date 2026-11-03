@@ -52,7 +52,7 @@ To make a project always load the right skills, run `/flutter-how-to configure` 
 | `flutter-layout` | Constraints model, overflow fixes, scrolling and slivers, responsive layouts |
 | `flutter-performance` | Profiling, rebuilds, painting cost, images, startup, app size, memory |
 | `flutter-navigation` | go_router, redirects, shell routes, deep links, PopScope |
-| `flutter-project-layout` | Layered architecture, feature-first folders, DI, flavors, monorepos |
+| `flutter-project-layout` | Feature-based architecture: each feature owns its screens, components, providers, repositories, Retrofit api, and models |
 | `flutter-theming` | Material 3, ColorScheme, dark mode, ThemeExtension tokens, fonts |
 | `flutter-accessibility` | Semantics, tap targets, contrast, text scaling, a11y tests |
 
@@ -63,7 +63,7 @@ To make a project always load the right skills, run `/flutter-how-to configure` 
 | `flutter-state-management` | Choosing an approach, immutable sealed state, where logic lives |
 | `flutter-riverpod` | Riverpod 3 codegen, Notifier/AsyncNotifier, AsyncValue, testing |
 | `flutter-bloc` | Cubit vs Bloc, transformers, BlocListener/Builder, bloc_test |
-| `dart-networking` | dio/http client, auth interceptors, error mapping, retries, uploads |
+| `dart-networking` | dio + Retrofit API clients, auth interceptors, error mapping, retries, uploads |
 | `dart-json-serialization` | json_serializable, freezed 3, DTOs, build_runner |
 | `flutter-local-storage` | shared_preferences, secure storage, drift, offline-first |
 

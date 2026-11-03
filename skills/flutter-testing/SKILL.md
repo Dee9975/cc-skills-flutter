@@ -18,7 +18,7 @@ metadata:
 | Golden | Visual regressions for key components/screens | `matchesGoldenFile` | ~100ms |
 | Integration | Critical end-to-end flows on a device/emulator | `integration_test` | seconds+ |
 
-`test/` mirrors `lib/`: `lib/features/cart/cart_notifier.dart` → `test/features/cart/cart_notifier_test.dart`.
+`test/` mirrors `lib/` feature by feature: `lib/features/cart/providers/cart.dart` → `test/features/cart/providers/cart_test.dart`. Test repositories with a fake Retrofit API, providers with overridden repositories, components with plain props, and screens with overridden providers.
 
 ## Unit tests
 

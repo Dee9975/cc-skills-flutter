@@ -118,6 +118,9 @@ final label = switch (payment) {
 
 ## DTOs vs domain models
 
+Models live in the feature that owns them: `features/<feature>/models/`. Retrofit clients in `api/` take and return the `*Dto` classes, and repositories map them to domain models with a `toDomain()` method (or an extension) before anything leaves the data layer.
+
+
 For APIs you don't control, keep `ProductDto` (it mirrors the JSON) separate from `Product` (what the app needs), and map between them in the repository. The domain then doesn't break when the API renames a field. For simple apps where the API matches the domain, one model is fine.
 
 ## Gotchas

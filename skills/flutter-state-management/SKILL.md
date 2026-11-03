@@ -69,7 +69,7 @@ Pure transitions are deterministic and can be unit-tested with no mocks: `expect
 
 1. **Already in `pubspec.yaml`?** Use it. Don't mix two libraries for the same job.
 2. **New project**:
-   - **Riverpod**: scoped, overridable owners, and `AsyncValue`. A strong default. → `flutter-riverpod`
+   - **Riverpod**: scoped, overridable owners, and `AsyncValue`. **The default for this bundle's feature-based architecture**, where each feature has a `providers/` folder (see `flutter-project-layout`). → `flutter-riverpod`
    - **Bloc/Cubit**: explicit events → immutable states, with strong conventions. → `flutter-bloc`
    - **`ValueNotifier<ImmutableState>` + `ListenableBuilder`**: no dependencies, and matches the Flutter team's MVVM guide.
 3. Avoid GetX for new work. Its mutable observables and hidden global state work against everything here.

@@ -1,6 +1,6 @@
 ---
 name: dart-networking
-description: "HTTP networking in Dart and Flutter — choosing package:http vs dio, a single configured API client, base URLs and timeouts, interceptors for auth tokens, refresh-token flows with request queuing, retries with backoff, cancellation (CancelToken), mapping DioException/HTTP status codes to domain failures, pagination, file upload/download with progress, WebSockets, caching, offline handling, TLS and certificate pinning, and mocking HTTP in tests. Use when building an API client, adding auth headers, handling network errors, or reviewing data-layer code."
+description: "HTTP networking in Dart and Flutter — dio with Retrofit-generated API clients (@RestApi, @GET/@POST, @Path/@Query/@Body, retrofit_generator) in each feature's api/ folder, a single configured Dio, base URLs and timeouts, interceptors for auth tokens, refresh-token flows with request queuing, retries with backoff, cancellation (CancelToken), mapping DioException/HTTP status codes to domain failures, pagination, file upload/download with progress, WebSockets, caching, offline handling, TLS and certificate pinning, and mocking HTTP in tests. Use when building an API client, adding auth headers, handling network errors, or reviewing data-layer code."
 license: MIT
 metadata:
   author: Matiss Kalnins
@@ -9,13 +9,27 @@ metadata:
 
 **Persona:** You build one well-configured client per backend. Every request has a timeout, every failure maps to a typed domain error, and no widget ever sees a status code.
 
-## http or dio
+## Stack
 
-- **`package:http`**: small, official, fine for a few simple calls. Inject a `Client` so you can test with `MockClient`.
-- **`dio`**: interceptors, cancellation, progress, `FormData`, and easier error typing. The usual choice for real apps.
-- Don't use both for the same backend.
+- **dio** is the HTTP client: interceptors, cancellation, progress, and typed errors.
+- **Retrofit** (`retrofit` + `retrofit_generator`) generates the API clients. Each feature declares its endpoints as an `@RestApi` interface in `features/<feature>/api/` (see `flutter-project-layout`). No hand-written `dio.get(...)` calls for REST endpoints.
+- Request and response bodies are immutable freezed / json_serializable DTOs in the feature's `models/`.
+- `package:http` only appears in pure-Dart tools or packages that can't depend on dio.
 
-## The client
+```yaml
+dependencies:
+  dio: ^5.0.0
+  retrofit: ^4.0.0
+  json_annotation: ^4.9.0
+  freezed_annotation: ^3.0.0
+dev_dependencies:
+  build_runner: any
+  retrofit_generator: any      # pick the version compatible with your json_serializable/freezed generators
+  json_serializable: any
+  freezed: ^3.0.0
+```
+
+## The Dio instance (core/api/dio_provider.dart)
 
 ```dart
 Dio createDio({required String baseUrl, required TokenStore tokens}) {
@@ -33,7 +47,7 @@ Dio createDio({required String baseUrl, required TokenStore tokens}) {
 }
 ```
 
-- Create it once and inject it (Riverpod provider, `RepositoryProvider`, constructor). Never construct `Dio()` per request or inside widgets.
+- Create it once in `core/api/` (`@Riverpod(keepAlive: true) Dio dio(Ref ref) => createDio(...)`), and hand it to every feature's Retrofit client. Never construct `Dio()` per request or inside a feature.
 - The base URL comes from the environment config (`--dart-define-from-file`), never hard-coded.
 
 ## Auth and token refresh
@@ -92,33 +106,79 @@ AppFailure mapDioError(DioException e) => switch (e.type) {
 };   // exhaustive over the enum: no `_`, so a new dio type is a compile error
 ```
 
-## Requests
+## Retrofit API clients
 
 ```dart
-Future<List<Product>> fetchProducts({int page = 1, CancelToken? cancel}) async {
-  final res = await _dio.get<List<dynamic>>(
-    "/products",
-    queryParameters: {"page": page, "limit": 20},
-    cancelToken: cancel,
+// features/products/api/products_api.dart
+import "package:dio/dio.dart";
+import "package:retrofit/retrofit.dart";
+
+import "../models/product_dto.dart";
+import "../models/create_product_dto.dart";
+
+part "products_api.g.dart";
+
+@RestApi()
+abstract class ProductsApi {
+  factory ProductsApi(Dio dio) = _ProductsApi;   // baseUrl comes from the shared Dio
+
+  @GET("/products")
+  Future<List<ProductDto>> list({
+    @Query("page") int page = 1,
+    @Query("limit") int limit = 20,
+    @CancelRequest() CancelToken? cancelToken,
+  });
+
+  @GET("/products/{id}")
+  Future<ProductDto> byId(@Path("id") String id);
+
+  @POST("/products")
+  Future<ProductDto> create(@Body() CreateProductDto body);
+
+  @DELETE("/products/{id}")
+  Future<void> delete(@Path("id") String id);
+
+  @MultiPart()
+  @POST("/products/{id}/image")
+  Future<void> uploadImage(
+    @Path("id") String id,
+    @Part(name: "file") MultipartFile file,
+    @SendProgress() ProgressCallback? onSendProgress,
   );
-  return res.data!.map((j) => Product.fromJson(j as Map<String, dynamic>)).toList();
 }
 ```
 
-- Parse responses into typed models immediately (see `dart-json-serialization`). Move large payloads to `Isolate.run`.
+- Run `dart run build_runner build -d` to generate `products_api.g.dart`. Never edit generated files.
+- The interface holds only endpoint declarations. Error mapping, caching, and DTO → domain mapping happen in the feature's repository:
+
+```dart
+// features/products/repositories/products_repository.dart
+final class ProductsRepository {
+  const ProductsRepository(this._api);
+  final ProductsApi _api;
+
+  Future<List<Product>> page(int page, {CancelToken? cancel}) async {
+    try {
+      final dtos = await _api.list(page: page, cancelToken: cancel);
+      return List.unmodifiable(dtos.map((d) => d.toDomain()));
+    } on DioException catch (e, st) {
+      Error.throwWithStackTrace(mapDioError(e), st);
+    }
+  }
+}
+```
+
+- Use `@Headers({...})` / `@Header("X-Foo")` for per-endpoint headers. Auth headers come from the shared interceptor, never from the endpoint.
+- Use `HttpResponse<T>` as the return type only when you need status codes or response headers.
+- Move large payload parsing to an isolate (see `dart-json-serialization`). Retrofit supports a custom `Parser` (`@RestApi(parser: Parser.FlutterCompute)`) for that.
 - Cancel in-flight requests when the screen or provider is disposed (`ref.onDispose(cancel.cancel)`).
 - Retry **only idempotent** requests (GET, PUT, DELETE), with exponential backoff and jitter (e.g. `dio_smart_retry`), and never on 4xx.
 - Pagination: track `page`/`cursor` and `hasMore` in state. Load the next page when the list nears its end, and ignore duplicate triggers while a load is in flight.
 
 ## Uploads and downloads
 
-```dart
-await _dio.post("/avatar",
-  data: FormData.fromMap({"file": await MultipartFile.fromFile(path, filename: "avatar.jpg")}),
-  onSendProgress: (sent, total) => progress.value = sent / total,
-);
-await _dio.download(url, savePath, onReceiveProgress: ...);
-```
+- Declare uploads in the Retrofit interface with `@MultiPart()`, `@Part()`, and `@SendProgress()`, as above. Report progress into the owning notifier's state, never into widget state.
+- For file downloads to disk, call the shared Dio's `download(url, savePath, onReceiveProgress: ...)` from the repository. That's the one place a direct Dio call is expected.
 
 ## WebSockets
 
@@ -132,5 +192,6 @@ Use `web_socket_channel`. Wrap the channel in a service that exposes a typed `St
 
 ## Testing
 
-- `package:http`: inject `MockClient((req) async => Response(jsonEncode(body), 200))`.
-- dio: use `http_mock_adapter` (`DioAdapter`), or fake the repository interface one layer up. That's usually simpler and better.
+- Repositories: construct them with a fake implementation of the Retrofit interface (`class FakeProductsApi implements ProductsApi`), or a mocktail mock. No HTTP involved.
+- Retrofit clients themselves: test them against `http_mock_adapter` (`DioAdapter`) only when the serialization is tricky.
+- Everything above repositories overrides the repository provider.

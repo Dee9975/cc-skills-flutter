@@ -1,67 +1,213 @@
 ---
 name: flutter-project-layout
-description: "Flutter and Dart project structure and architecture — feature-first vs layer-first folders, the Flutter team's recommended layered architecture (UI layer with views and view models, data layer with repositories and services, optional domain layer), dependency direction, where models and DTOs live, dependency injection (constructor injection, Riverpod, get_it), flavors and environments (--dart-define-from-file), monorepos with pub workspaces and melos, and package vs app layout. Use when starting a new Flutter project, reorganizing a codebase, adding a feature module, or deciding where a file belongs."
+description: "Feature-based Flutter app architecture — every feature (auth, products, checkout) is a self-contained folder with its own screens, components, providers, repositories, api (Retrofit-generated clients), and models; a core/ folder for cross-cutting infrastructure (Dio, router, theme, env, shared components); strict dependency direction inside a feature (screens → providers → repositories → api); a public barrel file per feature for cross-feature access; route registration per feature; file naming; test mirroring; dependency injection with Riverpod; flavors with --dart-define-from-file; monorepos with pub workspaces. Use when starting a Flutter project, adding a feature, deciding where a file belongs, or reviewing imports across features."
 license: MIT
 metadata:
   author: Matiss Kalnins
   version: "0.2.0"
 ---
 
-**Persona:** You organize code so a new teammate can find any feature in seconds, and so dependencies point one way: UI → domain → data, never backwards.
+**Persona:** You organize the app by feature. Everything `auth` needs (screens, components, providers, repositories, its Retrofit API, and models) lives under `features/auth/`. Deleting a feature means deleting one folder.
 
-## Layers
-
-Based on the Flutter team's architecture guide:
-
-| Layer | Contains | Knows about |
-| --- | --- | --- |
-| **UI** | Stateless, deterministic widgets (views) + the view models / notifiers / blocs that own all their state | Repositories (through interfaces), domain models |
-| **Domain** (optional) | Use cases for logic shared across view models, domain models | Repositories |
-| **Data** | Repositories (source of truth, caching, mapping), services (HTTP clients, DB, platform plugins), DTOs | Nothing above it |
-
-- Widgets never call `http`, `dio`, a database, or `SharedPreferences` directly, and never own meaningful state (see `flutter-widgets`).
-- Everything that crosses a layer boundary (domain models, state, DTOs) is deeply immutable.
-- Repositories expose domain models, not DTOs or raw JSON.
-- Services are thin wrappers around one external source. Repositories combine services and own the caching/retry policy.
-- Add a domain/use-case layer only when logic is shared across several view models or gets complex. Don't add it by default.
-
-## Feature-first (recommended for apps beyond a few screens)
+## The layout
 
 ```
 lib/
-  main.dart                    # bootstrap: bindings, DI, error handlers, runApp
-  app.dart                     # MaterialApp.router, theme, localization
-  core/                        # cross-cutting: routing, theme, env, network client, utils
-    routing/router.dart
+  main.dart                        # bootstrap: bindings, error handlers, ProviderScope, runApp
+  app.dart                         # MaterialApp.router, theme, localization
+  core/                            # infrastructure shared by every feature (no feature logic)
+    api/
+      dio_provider.dart            # the single configured Dio + interceptors
+      api_failure.dart             # AppFailure + mapDioError
+    router/router.dart             # composes each feature's routes
     theme/app_theme.dart
-    network/api_client.dart
+    env/env.dart                   # String.fromEnvironment values
+    components/                    # design-system widgets used by 2+ features (AppButton, AppTextField)
   features/
     auth/
-      data/                    # auth_repository.dart, auth_service.dart, dtos/
-      domain/                  # user.dart (models), optional use cases
-      presentation/            # login_page.dart, login_view_model.dart, widgets/
+      auth.dart                    # public barrel: the ONLY file other features may import
+      auth_routes.dart             # List<RouteBase> for this feature
+      api/
+        auth_api.dart              # @RestApi Retrofit interface
+        auth_api.g.dart            # generated
+      models/
+        login_request_dto.dart     # wire models (+ .freezed.dart / .g.dart)
+        token_response_dto.dart
+        user_dto.dart
+        user.dart                  # domain model the rest of the app uses
+      repositories/
+        auth_repository.dart
+      providers/
+        auth_api_provider.dart     # DI: AuthApi
+        auth_repository_provider.dart
+        auth_session.dart          # Notifier owning the session state
+        login_form.dart            # Notifier owning the login form state
+      screens/
+        login_screen.dart          # route target; connector widget
+        sign_up_screen.dart
+      components/
+        login_form_view.dart       # presentational: values in, callbacks out
+        social_sign_in_buttons.dart
     products/
-      data/ domain/ presentation/
-  l10n/                        # .arb files
-test/                          # mirrors lib/ structure
+      products.dart  products_routes.dart
+      api/  models/  repositories/  providers/  screens/  components/
+  l10n/
+test/
+  features/auth/                   # mirrors lib/features/auth/
+    repositories/auth_repository_test.dart
+    providers/login_form_test.dart
+    components/login_form_view_test.dart
+    screens/login_screen_test.dart
 integration_test/
 ```
 
-- A feature may import from `core/`, and from another feature's `domain/` when necessary. It never imports another feature's `presentation/` or `data/` internals.
-- Layer-first (`lib/models`, `lib/screens`, `lib/services`) is fine for small apps, but it scatters each feature across many folders as the app grows.
-- Shared widgets used by more than one feature go in `core/widgets/` (or a `ui_kit` package in a monorepo).
+A feature only creates the folders it needs. A settings feature with no backend has no `api/`.
+
+## What goes where
+
+| Folder | Contains | May import |
+| --- | --- | --- |
+| `screens/` | Route-level **connector** widgets. They read providers and map state to component props. One screen per route. | own `providers/`, `components/`, `models/`; `core/`; other features' barrels |
+| `components/` | **Presentational** widgets: immutable, deterministic, values and callbacks only (see `flutter-widgets`) | own `components/`, `models/`; `core/components/`, `core/theme/` |
+| `providers/` | Riverpod providers: DI wiring for the api and repositories, and the Notifiers that own the feature's state | own `repositories/`, `models/`; `core/`; other features' barrels |
+| `repositories/` | Data access for the feature. Calls the api, maps DTOs to domain models and `DioException` to `AppFailure`, caches | own `api/`, `models/`; `core/api/` |
+| `api/` | Retrofit `@RestApi` interfaces and their generated `.g.dart` files. Nothing hand-written beyond the interface. | own `models/` |
+| `models/` | Immutable freezed/json_serializable DTOs (`*_dto.dart`) and domain models | own `models/` |
+
+Dependency direction inside a feature is one way:
+
+```
+screens ─▶ providers ─▶ repositories ─▶ api
+   │            │              │           │
+   └──▶ components             └───────────┴──▶ models
+```
+
+- Components never import providers, repositories, or api. If a part of a screen needs its own narrow subscription for rebuild performance, write it as a small connector widget in `screens/` (or private to the screen file), not in `components/`.
+- Screens never import repositories or api directly. They go through providers.
+- Only repositories see DTOs and `DioException`. Everything above them sees domain models and `AppFailure`.
+
+## Cross-feature rules
+
+- Other features import **only the barrel**: `import "package:app/features/auth/auth.dart";`. The barrel exports what the feature offers to the rest of the app, and nothing else:
+
+```dart
+// features/auth/auth.dart
+export "auth_routes.dart" show authRoutes;
+export "models/user.dart" show User;
+export "providers/auth_session.dart" show authSessionProvider, AuthSession;
+```
+
+- Never import another feature's `api/`, `repositories/`, `components/`, or DTOs. If two features need the same widget, move it to `core/components/`. If they need the same data, one feature owns it and exports a provider through its barrel.
+- No circular feature dependencies. If `orders` and `products` need each other, extract the shared piece into a new feature or into `core/`.
+- `core/` never imports from `features/`. The only exception is `core/router/router.dart`, which composes the feature route lists.
+
+## Routes per feature
+
+```dart
+// features/auth/auth_routes.dart
+final List<RouteBase> authRoutes = [
+  GoRoute(path: "/login", builder: (context, state) => const LoginScreen()),
+  GoRoute(path: "/sign-up", builder: (context, state) => const SignUpScreen()),
+];
+
+// core/router/router.dart
+@Riverpod(keepAlive: true)
+GoRouter router(Ref ref) => GoRouter(
+      routes: [...authRoutes, ...productsRoutes, ...checkoutRoutes],
+      redirect: ...,   // see flutter-navigation
+    );
+```
+
+## Naming
+
+| Kind | File | Class / symbol |
+| --- | --- | --- |
+| Screen | `login_screen.dart` | `LoginScreen` |
+| Component | `login_form_view.dart` | `LoginFormView` |
+| Notifier | `login_form.dart` | `LoginForm` → `loginFormProvider` |
+| DI provider | `auth_repository_provider.dart` | `authRepositoryProvider` |
+| Repository | `auth_repository.dart` | `AuthRepository` |
+| Retrofit API | `auth_api.dart` | `AuthApi` |
+| Wire model | `user_dto.dart` | `UserDto` |
+| Domain model | `user.dart` | `User` |
+
+## A feature end to end
+
+```dart
+// api/auth_api.dart (see dart-networking for Retrofit details)
+@RestApi()
+abstract class AuthApi {
+  factory AuthApi(Dio dio) = _AuthApi;
+
+  @POST("/auth/login")
+  Future<TokenResponseDto> login(@Body() LoginRequestDto body);
+
+  @GET("/auth/me")
+  Future<UserDto> me();
+}
+
+// providers/auth_api_provider.dart
+@Riverpod(keepAlive: true)
+AuthApi authApi(Ref ref) => AuthApi(ref.watch(dioProvider));
+
+// providers/auth_repository_provider.dart
+@Riverpod(keepAlive: true)
+AuthRepository authRepository(Ref ref) =>
+    AuthRepository(ref.watch(authApiProvider), ref.watch(tokenStoreProvider));
+
+// repositories/auth_repository.dart
+final class AuthRepository {
+  const AuthRepository(this._api, this._tokens);
+  final AuthApi _api;
+  final TokenStore _tokens;
+
+  Future<User> login({required String email, required String password}) async {
+    try {
+      final tokens = await _api.login(LoginRequestDto(email: email, password: password));
+      await _tokens.save(access: tokens.accessToken, refresh: tokens.refreshToken);
+      return (await _api.me()).toDomain();
+    } on DioException catch (e, st) {
+      Error.throwWithStackTrace(mapDioError(e), st);
+    }
+  }
+}
+
+// screens/login_screen.dart: the connector
+class LoginScreen extends ConsumerWidget {
+  const LoginScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final form = ref.watch(loginFormProvider);
+    final notifier = ref.read(loginFormProvider.notifier);
+    return Scaffold(
+      body: LoginFormView(
+        email: form.email,
+        emailError: form.emailError,
+        isSubmitting: form.isSubmitting,
+        onEmailChanged: notifier.emailChanged,
+        onPasswordChanged: notifier.passwordChanged,
+        onSubmit: notifier.submit,
+      ),
+    );
+  }
+}
+```
+
+`LoginFormView` in `components/` is a `StatelessWidget` taking exactly those props.
 
 ## Dependency injection
 
-- Default to **constructor injection**: a repository takes its services, and a view model takes its repositories. That makes testing trivial.
-- Wire the object graph in one place: Riverpod providers, `RepositoryProvider`/`MultiProvider` (bloc/provider), or a `get_it` registration in `main`/`bootstrap`.
-- Don't call a service locator (`GetIt.I<Repo>()`) deep inside widgets or classes. Resolve dependencies at the edge and pass them down.
+- Everything is wired with Riverpod providers in each feature's `providers/` folder, and infrastructure providers (`dioProvider`, `tokenStoreProvider`, `routerProvider`) live in `core/`.
+- Classes take their dependencies through constructors (repositories take the api, notifiers read repositories through `ref`), so tests override the providers or construct the classes directly.
+- No service locators (`get_it`) or global singletons alongside Riverpod.
+- If the project uses Bloc instead of Riverpod, name the folder `blocs/` instead of `providers/`, and wire the dependencies with `RepositoryProvider`. Everything else stays the same.
 
 ## Environments and flavors
 
-- Keep per-environment config in JSON files and pass it in at build time: `flutter run --dart-define-from-file=config/dev.json`. Read values with `const apiUrl = String.fromEnvironment("API_URL");`.
-- Use native flavors (`--flavor dev`; Android `productFlavors`, iOS schemes) when environments need different bundle IDs, icons, or Firebase configs.
-- Never commit secrets. Note that `--dart-define` values are compiled into the binary and can be extracted, so don't treat them as secret.
+- Keep per-environment config in JSON files: `flutter run --dart-define-from-file=config/dev.json`, read in `core/env/env.dart` with `const apiUrl = String.fromEnvironment("API_URL");`.
+- Use native flavors (`--flavor dev`) when environments need different bundle IDs, icons, or Firebase configs.
+- Never commit secrets. `--dart-define` values are compiled into the binary.
 
 ## main.dart
 
@@ -81,19 +227,15 @@ Keep it short: initialize only what the first frame needs.
 
 ## Monorepos
 
-- Use **pub workspaces** (Dart 3.6+): a root `pubspec.yaml` with `workspace: [packages/app, packages/core, ...]`, and `resolution: workspace` in each member. That gives you one shared lockfile and one `dart pub get`.
-- Add `melos` for scripting across packages (run tests everywhere, versioning, publishing).
-- Typical split: `app/` (Flutter shell), `core/` or `domain/` (pure Dart models + logic), `api_client/`, `ui_kit/`. Pure-Dart packages test faster and can't accidentally import Flutter.
+- When features grow large, or are shared between apps, promote a feature folder into its own package (`packages/feature_auth/`) with the same internal layout. Its `lib/feature_auth.dart` becomes the barrel.
+- Use **pub workspaces** (Dart 3.6+): a root `pubspec.yaml` with `workspace: [...]`, and `resolution: workspace` in each member. Add `melos` for cross-package scripts.
+- `core/` becomes `packages/core/`, and `core/components/` can become a `ui_kit` package.
 
-## Packages (libraries you publish)
+## Review checklist
 
-```
-lib/
-  my_package.dart      # public API: export 'src/...' show ...;
-  src/                 # implementation, private by convention
-example/
-test/
-CHANGELOG.md  README.md  LICENSE  pubspec.yaml
-```
-
-Export only the intended public API from the top-level library file.
+- [ ] New code lives under the feature that owns it; nothing feature-specific in `core/`
+- [ ] Components import no providers, repositories, or api
+- [ ] Screens don't import repositories or api
+- [ ] DTOs and `DioException` never leave `repositories/`
+- [ ] Cross-feature imports go through the feature barrel only
+- [ ] `test/` mirrors the feature folders

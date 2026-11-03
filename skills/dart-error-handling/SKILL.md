@@ -50,7 +50,7 @@ sealed class Result<T> { const Result(); }
 final class Ok<T> extends Result<T> { const Ok(this.value); final T value; }
 final class Err<T> extends Result<T> { const Err(this.error); final AppFailure error; }
 
-sealed class AppFailure { const AppFailure(); }
+sealed class AppFailure implements Exception { const AppFailure(); }   // thrown by repositories, so it's an Exception
 final class Offline extends AppFailure { const Offline(); }
 final class Unauthorized extends AppFailure { const Unauthorized(); }
 final class ServerFailure extends AppFailure { const ServerFailure(this.message); final String message; }

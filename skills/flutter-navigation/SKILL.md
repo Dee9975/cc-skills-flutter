@@ -43,7 +43,8 @@ MaterialApp.router(routerConfig: router);
 - `context.go("/products/42")` **replaces** the stack so it matches the URL hierarchy. `context.push("/products/42")` **adds** a page on top, and can return a result: `final picked = await context.push<Color>("/picker");`
 - Prefer `go` for primary navigation, and `push` for flows that return a value or modal-like detail pages.
 - Pass IDs in the path, not whole objects through `extra`. `extra` doesn't survive deep links, web refresh, or state restoration.
-- Create the `GoRouter` once (a top-level final, or a provider), never inside `build`.
+- Create the `GoRouter` once (a keepAlive provider in `core/router/`), never inside `build`.
+- Each feature exports its own `List<RouteBase>` (`authRoutes` in `features/auth/auth_routes.dart`) through its barrel, and the core router spreads them together. Route targets are the feature's `screens/`.
 
 ## Auth redirects
 

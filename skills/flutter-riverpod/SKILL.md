@@ -27,6 +27,9 @@ dev_dependencies:
 
 ## Providers
 
+In the feature-based layout (see `flutter-project-layout`), each feature's providers live in `features/<feature>/providers/`: DI providers for its Retrofit API and repositories, plus the Notifiers that own its state. Infrastructure providers (`dioProvider`, `routerProvider`) live in `core/`. Other features import a provider only through the owning feature's barrel file.
+
+
 ```dart
 part "products.g.dart";
 
