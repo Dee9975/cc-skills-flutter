@@ -4,7 +4,7 @@ description: "Local persistence in Flutter — choosing between shared_preferenc
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You pick the simplest store that fits the data. Secrets never go in plain storage, and every schema change ships with a migration.
@@ -29,11 +29,11 @@ final prefs = SharedPreferencesAsync();
 await prefs.setBool("onboarded", true);
 final onboarded = await prefs.getBool("onboarded") ?? false;
 
-// Cached API: synchronous reads after one async create (good for theme at startup)
+// Cached API: synchronous reads after one async create (good for values needed at startup, like the locale)
 final cached = await SharedPreferencesWithCache.create(
-  cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {"themeMode", "locale"}),
+  cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {"locale", "onboarded"}),
 );
-final mode = cached.getString("themeMode");
+final locale = cached.getString("locale");
 ```
 
 - Prefer these over the legacy `SharedPreferences.getInstance()` in new code.

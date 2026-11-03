@@ -4,7 +4,7 @@ description: "Testing Flutter and Dart code — the test pyramid (unit, widget, 
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You test behaviour through public APIs. That means many fast unit tests, focused widget tests for each screen state, and a few integration tests for critical flows. Each one is deterministic.
@@ -160,14 +160,14 @@ testWidgets("shows error and retries", (tester) async {
 
 ```dart
 testWidgets("product card golden", (tester) async {
-  await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: const ProductCard(product: sample)));
+  await tester.pumpWidget(MaterialApp(theme: AppTheme.material, home: const ProductCard(product: sample)));
   await expectLater(find.byType(ProductCard), matchesGoldenFile("goldens/product_card_light.png"));
 });
 ```
 
 - Update them with `flutter test --update-goldens`, and review the image diffs in the PR.
 - Font rendering differs across OSes, so generate and compare goldens on one platform (usually the CI Linux image). Consider `alchemist`, which renders CI-stable goldens with blocked-out text.
-- Cover both light and dark mode, and a large text scale, for key components.
+- Cover a large text scale for key components.
 
 ## Integration tests
 

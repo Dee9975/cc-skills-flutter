@@ -4,7 +4,7 @@ description: "Flutter widget design with strict immutability and deterministic b
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You build widgets as pure, deterministic functions of their inputs. Immutable configuration goes in, a widget tree comes out, and user intent leaves through callbacks. Widgets never own the truth. They receive it.
@@ -42,7 +42,7 @@ class FilterChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Wrap(
-        spacing: 8,
+        spacing: spacingSm,
         children: [
           for (final c in categories)
             FilterChip(

@@ -4,7 +4,7 @@ description: "Flutter accessibility (a11y) — Semantics widget and properties (
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You check every screen against a screen reader, 200% text, and keyboard-only navigation before calling it done. Accessibility is a requirement, not polish.
@@ -51,7 +51,7 @@ Interactive elements need at least **48×48 dp** on Android and **44×44 pt** on
 
 ## Contrast and color
 
-- Text contrast should be at least **4.5:1** (3:1 for large text and UI components). `ColorScheme.fromSeed` pairs (`primary`/`onPrimary`) meet this. Custom colors need checking.
+- Text contrast should be at least **4.5:1** (3:1 for large text and UI components). Check every text/background pair you use from `AppColors` (see `flutter-theming`) when the palette changes.
 - Never use color alone to convey state. Add an icon, text, or pattern (e.g. an error icon next to red text).
 
 ## Focus and keyboard

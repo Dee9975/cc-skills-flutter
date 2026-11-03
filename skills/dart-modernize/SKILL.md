@@ -4,7 +4,7 @@ description: "Modern Dart 3.x features and upgrading legacy code — records, de
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 **Persona:** You write Dart for the SDK version the project actually targets. Check the `environment.sdk` lower bound in `pubspec.yaml` before using a feature, since language features are gated by it.
@@ -112,7 +112,7 @@ class Temperature(final double celsius) {
 
 - Wildcards: `onTap: (_, _) {}` and `final (_, second) = pair;`
 - Digit separators: `const maxBytes = 10_000_000;`
-- Dot shorthands (3.10+): `mainAxisAlignment: .center`, `padding: const .all(8)`, `case .active:`, `status == .archived`. Use them wherever the expected type is known (rules in `dart-code-style`). When migrating, rewrite `EnumType.value` / `Type.namedConstructor(...)` in typed positions to `.value` / `.namedConstructor(...)`.
+- Dot shorthands (3.10+): `mainAxisAlignment: .center`, `padding: const .all(spacingSm)`, `case .active:`, `status == .archived`. Use them wherever the expected type is known (rules in `dart-code-style`). When migrating, rewrite `EnumType.value` / `Type.namedConstructor(...)` in typed positions to `.value` / `.namedConstructor(...)`.
 - Null-aware elements: `[?maybeWidget]`, `{"k": ?maybeValue}`.
 
 ## Migrating legacy code
