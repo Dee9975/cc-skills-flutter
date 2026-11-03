@@ -55,9 +55,10 @@ extension CartTransitions on CartState {
   CartState add(Item item) => copyWith(items: [...items, item]);
   CartState remove(String id) => copyWith(items: [for (final i in items) if (i.id != id) i]);
   CartState toggleExpanded(String id) => copyWith(
-        expandedIds: expandedIds.contains(id)
-            ? {for (final e in expandedIds) if (e != id) e}
-            : {...expandedIds, id},
+        expandedIds: switch (expandedIds.contains(id)) {
+          true => {for (final e in expandedIds) if (e != id) e},
+          false => {...expandedIds, id},
+        },
       );
 }
 ```

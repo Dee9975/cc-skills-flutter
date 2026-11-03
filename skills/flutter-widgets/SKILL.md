@@ -75,12 +75,11 @@ class _SearchFieldState extends State<SearchField> {
   @override
   void didUpdateWidget(SearchField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.query != _controller.text) {
-      _controller.value = TextEditingValue(
-        text: widget.query,
-        selection: TextSelection.collapsed(offset: widget.query.length),
-      );
-    }
+    if (widget.query == _controller.text) return;   // guard clause, no else
+    _controller.value = TextEditingValue(
+      text: widget.query,
+      selection: TextSelection.collapsed(offset: widget.query.length),
+    );
   }
 
   @override
@@ -123,7 +122,10 @@ Form values and validation errors are lifted state. Validation is a pure functio
 abstract class SignUpForm with _$SignUpForm {
   const SignUpForm._();
   const factory SignUpForm({@Default('') String email, @Default(false) bool submitted}) = _SignUpForm;
-  String? get emailError => submitted && !email.contains('@') ? 'Enter a valid email' : null;
+  String? get emailError => switch ((submitted, email.contains('@'))) {
+        (true, false) => 'Enter a valid email',
+        _ => null,
+      };
 }
 
 // widget: controlled and deterministic

@@ -21,24 +21,33 @@ metadata:
 Local variables and parameters promote after a null check:
 
 ```dart
+// A guard clause promotes the variable for the rest of the function
 String greet(String? name) {
   if (name == null) return 'Hello, stranger';
   return 'Hello, ${name.toUpperCase()}'; // promoted to String
 }
+
+// Pattern matching expresses both outcomes without promotion rules
+String greet2(String? name) => switch (name) {
+      final n? => 'Hello, ${n.toUpperCase()}',
+      null => 'Hello, stranger',
+    };
 ```
 
 Since Dart 3.2, **private final fields** promote too, as long as nothing else in the library could override them with a getter. Public fields and getters never promote, because another implementation could return a different value on the second read. Copy them into a local, or use a pattern:
 
 ```dart
 // Bad: _user!.name sprinkled everywhere
-// Good:
-final user = widget.user;
-if (user == null) return const SizedBox.shrink();
-return Text(user.name);
 
-// Or with a pattern (Dart 3)
+// Good: a switch expression binds the non-null value
+return switch (widget.user) {
+  final user? => Text(user.name),
+  null => const SizedBox.shrink(),
+};
+
+// Good: if-case when only the non-null branch does something
 if (widget.user case final user?) {
-  return Text(user.name);
+  analytics.identify(user.id);
 }
 ```
 

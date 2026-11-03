@@ -29,7 +29,12 @@ abstract final class AppTheme {
         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
       ),
       inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-      extensions: [scheme.brightness == Brightness.light ? AppColors.light : AppColors.dark],
+      extensions: [
+        switch (scheme.brightness) {
+          Brightness.light => AppColors.light,
+          Brightness.dark => AppColors.dark,
+        },
+      ],
     );
   }
 }
@@ -77,9 +82,11 @@ class AppColors extends ThemeExtension<AppColors> {
       AppColors(success: success ?? this.success, warning: warning ?? this.warning);
 
   @override
-  AppColors lerp(AppColors? other, double t) => other == null
-      ? this
-      : AppColors(success: Color.lerp(success, other.success, t)!, warning: Color.lerp(warning, other.warning, t)!);
+  AppColors lerp(AppColors? other, double t) => switch (other) {
+        null => this,
+        AppColors(success: final s, warning: final w) =>
+          AppColors(success: Color.lerp(success, s, t)!, warning: Color.lerp(warning, w, t)!),
+      };
 }
 
 // usage

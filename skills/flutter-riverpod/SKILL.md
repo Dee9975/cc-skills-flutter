@@ -98,7 +98,7 @@ class ProductsPage extends ConsumerWidget {
     return switch (ref.watch(productListProvider)) {
       AsyncData(:final value) => ProductGrid(products: value),
       AsyncError(:final error) => ErrorView(error, onRetry: () => ref.invalidate(productListProvider)),
-      _ => const Center(child: CircularProgressIndicator()),
+      AsyncLoading() => const Center(child: CircularProgressIndicator()),   // exhaustive: AsyncValue is sealed
     };
   }
 }

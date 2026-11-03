@@ -51,11 +51,12 @@ MaterialApp.router(routerConfig: router);
 GoRouter(
   refreshListenable: authNotifier,           // re-run redirect when auth changes
   redirect: (context, state) {
-    final loggedIn = authNotifier.isLoggedIn;
     final loggingIn = state.matchedLocation == '/login';
-    if (!loggedIn && !loggingIn) return '/login?from=${Uri.encodeComponent(state.uri.toString())}';
-    if (loggedIn && loggingIn) return state.uri.queryParameters['from'] ?? '/';
-    return null;                              // no redirect
+    return switch ((authNotifier.isLoggedIn, loggingIn)) {
+      (false, false) => '/login?from=${Uri.encodeComponent(state.uri.toString())}',
+      (true, true) => state.uri.queryParameters['from'] ?? '/',
+      _ => null,                              // no redirect
+    };
   },
   routes: [...],
 );

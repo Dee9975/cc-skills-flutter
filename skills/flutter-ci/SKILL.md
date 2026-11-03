@@ -42,6 +42,10 @@ jobs:
         run: |
           ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
             '(^|[^A-Za-z0-9_$.])var[[:space:]]+[A-Za-z_$(]' lib test
+      - name: No else / else if
+        run: |
+          ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
+            '\belse\b' lib test
       - run: flutter test --coverage
       - uses: codecov/codecov-action@v5         # optional
         with: { files: coverage/lcov.info }

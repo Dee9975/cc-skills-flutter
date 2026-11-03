@@ -99,7 +99,7 @@ Use them for IDs and units so you can't mix them up. They're erased at runtime, 
 1. Raise `environment.sdk` in `pubspec.yaml`, then run `dart pub upgrade`.
 2. Run `dart fix --dry-run`, then `dart fix --apply`. This applies many lint fixes and deprecation migrations automatically.
 3. Replace these by hand where `dart fix` doesn't:
-   - Type-check `if`/`else` chains → `switch` with patterns
+   - Every `if`/`else` and `else if` chain → a `switch` expression/statement, `if case`, or guard clauses (see `dart-code-style`)
    - Abstract class plus `is` checks → `sealed` class
    - `Tuple2`/helper classes for returns → records
    - Manual `Map` JSON validation → `if (json case {...})`

@@ -47,7 +47,7 @@ class AuthInterceptor extends QueuedInterceptor {   // queues requests while ref
   @override
   Future<void> onRequest(RequestOptions o, RequestInterceptorHandler h) async {
     final token = await _tokens.access();
-    if (token != null) o.headers['Authorization'] = 'Bearer $token';
+    if (token case final t?) o.headers['Authorization'] = 'Bearer $t';
     h.next(o);
   }
 
@@ -88,8 +88,8 @@ AppFailure mapDioError(DioException e) => switch (e.type) {
       final code? when code >= 500 => const ServerFailure('Server error'),
       _ => ServerFailure(_messageFrom(e.response?.data)),
     },
-  _ => const UnknownFailure(),
-};
+  DioExceptionType.badCertificate || DioExceptionType.unknown => const UnknownFailure(),
+};   // exhaustive over the enum: no `_`, so a new dio type is a compile error
 ```
 
 ## Requests

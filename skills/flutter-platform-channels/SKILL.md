@@ -129,10 +129,13 @@ final add = lib.lookupFunction<Int32 Function(Int32, Int32), int Function(int, i
 TestWidgetsFlutterBinding.ensureInitialized();
 setUp(() {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .setMockMethodCallHandler(const MethodChannel('com.example.app/clipboard'), (call) async {
-    if (call.method == 'readRich') return '<b>hi</b>';
-    return null;
-  });
+      .setMockMethodCallHandler(
+        const MethodChannel('com.example.app/clipboard'),
+        (call) async => switch (call.method) {
+          'readRich' => '<b>hi</b>',
+          _ => null,
+        },
+      );
 });
 ```
 

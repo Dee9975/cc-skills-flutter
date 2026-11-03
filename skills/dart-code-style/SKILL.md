@@ -1,6 +1,6 @@
 ---
 name: dart-code-style
-description: "Dart code style and naming conventions from Effective Dart — dart format (tall style), lowerCamelCase/UpperCamelCase/snake_case rules, file and library naming, imports ordering, no var (final, const, or an explicit type for mutable variables), type annotations, doc comments (///), private members, getters, cascades, collection literals, and readable control flow. Use when writing or reviewing Dart/Flutter code, naming things, or settling style questions. Analyzer configuration lives in dart-lint."
+description: "Dart code style and naming conventions from Effective Dart — dart format (tall style), lowerCamelCase/UpperCamelCase/snake_case rules, file and library naming, imports ordering, no var (final, const, or an explicit type for mutable variables), type annotations, doc comments (///), private members, getters, cascades, collection literals, and control flow with switch expressions, if-case, and guard clauses instead of if/else chains. Use when writing or reviewing Dart/Flutter code, naming things, or settling style questions. Analyzer configuration lives in dart-lint."
 license: MIT
 metadata:
   author: Matiss Kalnins
@@ -88,7 +88,66 @@ int get count => _items.length;
 - Use `whereType<T>()`, not `where((e) => e is T).cast<T>()`.
 - Use tear-offs: `items.forEach(print)`, `onPressed: _submit`. Prefer `for` loops over `forEach` with a closure body.
 - Don't use `new`. Don't write `this.` unless it disambiguates.
-- Prefer `switch` expressions and pattern matching over `if`/`else` chains on types (see `dart-modernize`).
+
+## Control flow: pattern matching over if/else
+
+**Never write `else` or `else if`.** Branching is a `switch` expression (when it produces a value), a `switch` statement (when it runs effects), or an `if (x case pattern)` (when it matches one shape and binds values).
+
+| Instead of | Write |
+| --- | --- |
+| `if/else if/else` producing a value | a `switch` expression |
+| `if/else if` running side effects | a `switch` statement |
+| `if (x != null) { use(x) }` | `if (x case final v?) { use(v) }` |
+| `if (x is Foo) { x.bar }` | `if (x case Foo(:final bar)) { ... }` |
+| Conditions on two or more values | `switch` on a record: `switch ((a, b)) { (true, false) => ... }` |
+| `cond ? a : b` on null checks | `x ?? fallback`, or `switch (x) { null => ..., final v => ... }` |
+| Nested ternaries | a `switch` expression |
+| Ranges and thresholds | relational patterns: `switch (n) { < 0 => ..., 0 => ..., _ => ... }` |
+
+```dart
+// Bad
+String label(Order o) {
+  if (o.status == Status.paid) {
+    return 'Paid';
+  } else if (o.status == Status.shipped && o.trackingId != null) {
+    return 'Shipped (${o.trackingId})';
+  } else {
+    return 'Pending';
+  }
+}
+
+// Good
+String label(Order o) => switch (o) {
+      Order(status: Status.paid) => 'Paid',
+      Order(status: Status.shipped, :final trackingId?) => 'Shipped ($trackingId)',
+      _ => 'Pending',
+    };
+
+// Bad
+if (response.statusCode == 200 && body != null) { ... } else if (response.statusCode == 404) { ... } else { ... }
+
+// Good
+switch ((response.statusCode, body)) {
+  case (200, final b?):
+    render(b);
+  case (404, _):
+    showNotFound();
+  case _:
+    showError();
+}
+```
+
+Still allowed:
+
+- **Guard clauses** with an early return and no `else`: `if (!mounted) return;`, `if (items.isEmpty) return const EmptyView();`. Each guard is one exit, not a branch chain. Prefer `if (x case final v?)` when the guard needs to bind a value.
+- **Collection `if` without `else`** for optional elements: `[header, if (showBanner) banner]`. When there are two alternatives, use a `switch` expression for the element.
+- **A single, flat ternary** between two trivial values on a `bool` (`isSelected ? 2.0 : 1.0`). Anything longer, nested, or null-checking becomes a `switch`.
+
+Exhaustiveness:
+
+- Switch over sealed classes, enums, and `bool` **without** a `_`/`default` case when every case is listed. Then adding a new subtype or enum value is a compile error at every switch that has to handle it.
+- Use `_` only when the domain is open (strings, ints, open class hierarchies).
+- Use `when` guards for conditions that patterns can't express: `Circle(:final r) when r > 10 => ...`.
 
 ## Imports
 
@@ -120,6 +179,8 @@ Order: `dart:` → `package:` → relative, each group alphabetized, separated b
 - [ ] `dart format --set-exit-if-changed .` passes
 - [ ] Names follow the table above; no `SCREAMING_CAPS`, no `get` prefix
 - [ ] No `var` anywhere; `final`/`const` by default; mutable variables have an explicit type
+- [ ] No `else`/`else if`: switch expressions/statements, `if case`, or guard clauses instead
+- [ ] Switches over sealed/enum types are exhaustive without `_`/`default`
 - [ ] No stray `dynamic`
 - [ ] Classes immutable: `final` fields, unmodifiable collections, no setters
 - [ ] Public API has `///` docs and explicit types

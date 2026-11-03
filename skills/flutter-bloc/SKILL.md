@@ -99,7 +99,7 @@ BlocBuilder<SearchBloc, SearchState>(
 BlocListener<AuthBloc, AuthState>(
   listenWhen: (prev, curr) => prev.runtimeType != curr.runtimeType,
   listener: (context, state) {
-    if (state is Unauthenticated) context.go('/login');
+    if (state case Unauthenticated()) context.go('/login');
   },
   child: ...,
 );

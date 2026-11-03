@@ -44,11 +44,14 @@ linter:
     cancel_subscriptions: true
     close_sinks: true
     discarded_futures: true
+    exhaustive_cases: true               # enum-like classes must be switched exhaustively
+    no_default_cases: true               # no default/_ on enum switches: new values become compile errors
     prefer_const_constructors: true
     prefer_const_constructors_in_immutables: true
     prefer_const_declarations: true
     prefer_const_literals_to_create_immutables: true
     prefer_final_fields: true
+    prefer_if_null_operators: true       # `x ?? y`, not `x == null ? y : x`
     prefer_final_in_for_each: true
     prefer_final_locals: true
     prefer_single_quotes: true
@@ -77,6 +80,16 @@ The project rule is: never use `var`. Use `final`/`const`, or an explicit type w
 ```
 
 Agents writing code in this style must never emit `var`, even in tests, examples, or throwaway snippets.
+
+### Enforcing pattern matching over if/else
+
+The project rule is: no `else`/`else if`. Use `switch`, `if case`, or guard clauses instead (see `dart-code-style`). Exhaustiveness is checked by the compiler for sealed classes, enums, and `bool`. `exhaustive_cases`, `no_default_cases`, and `prefer_if_null_operators` cover the related lints. No lint bans `else`, so add a CI check:
+
+```bash
+# fails on any else / else if in Dart sources (generated files excluded)
+! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
+    '\belse\b' lib test integration_test
+```
 
 ### Rule sets
 
