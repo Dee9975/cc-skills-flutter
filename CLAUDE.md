@@ -1,0 +1,9 @@
+# Authoring conventions for cc-skills-flutter
+
+- One skill per directory: `skills/<name>/SKILL.md`. `name` in the frontmatter must equal the directory name.
+- Name prefixes: `dart-*` for skills that also apply to pure Dart (CLI, server, packages), and `flutter-*` for anything needing the Flutter SDK.
+- `description` must stay under 1024 characters. It's what triggers the skill, so list concrete keywords: APIs, package names, error messages.
+- Body structure: a **Persona** line → rules and examples → anti-patterns → a review checklist where useful. Aim for 80–150 lines. Move long material into `skills/<name>/references/*.md` and link to it.
+- Examples must compile against current stable Dart/Flutter. Gate version-specific advice ("Dart 3.8+", "Riverpod 3") and tell the agent to check `pubspec.yaml` / `pubspec.lock`.
+- When adding a skill, add it to the routing table in `skills/flutter-how-to/SKILL.md` and to `README.md`.
+- Bump `version` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` for every release.

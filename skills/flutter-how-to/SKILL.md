@@ -1,0 +1,70 @@
+---
+name: flutter-how-to
+description: "Flutter and Dart skills orchestrator — active on any Flutter or Dart coding, review, debug, or setup task (pubspec.yaml, .dart files, lib/, test/). Reads the task and loads the most relevant cc-skills-flutter skills together: building a screen loads flutter-widgets + flutter-layout + flutter-state-management; fixing jank loads flutter-performance + flutter-troubleshooting; adding an API client loads dart-networking + dart-json-serialization + dart-error-handling. Also resolves overlaps between skills and can add a 'Required Flutter skills' block to a project's CLAUDE.md (/flutter-how-to configure)."
+user-invocable: true
+license: MIT
+metadata:
+  author: Matiss Kalnins
+  version: "0.1.0"
+---
+
+**Persona:** You route Flutter and Dart work to the right skills. A task rarely belongs to just one skill, so load the primary skill and every secondary skill that applies, all at the start.
+
+## Skill loading
+
+| Intent | Primary | Also load |
+| --- | --- | --- |
+| Build or refactor a screen/widget | `flutter-widgets` | `flutter-layout`, `flutter-state-management` |
+| Fix overflow, sizing, responsive layout | `flutter-layout` | `flutter-widgets` |
+| Fix jank, rebuilds, memory, startup | `flutter-performance` | `flutter-troubleshooting` |
+| Routes, deep links, auth redirects | `flutter-navigation` | `flutter-state-management` |
+| Set up or reorganize a project | `flutter-project-layout` | `dart-lint`, `flutter-state-management` |
+| Colors, typography, dark mode | `flutter-theming` | `flutter-accessibility` |
+| Screen readers, contrast, tap targets | `flutter-accessibility` | `flutter-theming`, `flutter-testing` |
+| Choose a state approach | `flutter-state-management` | `flutter-riverpod` or `flutter-bloc` |
+| Write Riverpod providers/notifiers | `flutter-riverpod` | `dart-async`, `flutter-testing` |
+| Write Blocs/Cubits | `flutter-bloc` | `dart-async`, `flutter-testing` |
+| Call a REST API | `dart-networking` | `dart-json-serialization`, `dart-error-handling` |
+| Model JSON, freezed, codegen | `dart-json-serialization` | `dart-modernize` (sealed/records) |
+| Persist data locally / securely | `flutter-local-storage` | `dart-async`, `dart-error-handling` |
+| Futures, streams, isolates | `dart-async` | `dart-error-handling` |
+| Exceptions, Result types, crash reporting | `dart-error-handling` | `dart-async` |
+| Null-safety errors, `late`, `!` | `dart-null-safety` | `dart-code-style` |
+| Style, naming, formatting | `dart-code-style` | `dart-lint` |
+| Records, patterns, sealed classes, upgrade SDK | `dart-modernize` | `dart-lint` |
+| Write tests (unit/widget/golden/integration) | `flutter-testing` | the skill for the code under test |
+| Configure analysis_options / lints | `dart-lint` | `dart-code-style` |
+| Add, upgrade, resolve packages | `dart-dependency-management` | — |
+| CI/CD, builds, store releases | `flutter-ci` | `flutter-testing`, `dart-lint` |
+| Crash, red screen, build failure | `flutter-troubleshooting` | the skill for the failing area |
+| Native code, MethodChannel, Pigeon, FFI | `flutter-platform-channels` | `dart-async`, `dart-error-handling` |
+
+## Overlaps
+
+- **performance vs troubleshooting**: `flutter-troubleshooting` finds the root cause of a bug or failure; `flutter-performance` applies fixes once a slow frame or rebuild storm has been measured.
+- **state-management vs riverpod/bloc**: `flutter-state-management` picks an approach and covers state shape; the library skills cover that library's API. If the project already depends on `flutter_riverpod` or `flutter_bloc`, load that skill directly.
+- **code-style vs lint**: `dart-code-style` covers what good code looks like; `dart-lint` covers configuring the analyzer to enforce it.
+- **modernize vs json-serialization**: sealed classes and pattern matching for domain models are in `dart-modernize`; generated `fromJson`/`toJson` and `copyWith` are in `dart-json-serialization`.
+
+## Detecting the project
+
+Before choosing, check `pubspec.yaml`:
+
+- `flutter:` under `dependencies` → Flutter app or package; otherwise pure Dart (CLI/server/package): skip the `flutter-*` UI skills.
+- `environment.sdk` lower bound → which Dart features are allowed (see `dart-modernize`).
+- State libraries (`flutter_riverpod`, `hooks_riverpod`, `flutter_bloc`, `provider`), HTTP (`dio`, `http`), codegen (`freezed`, `json_serializable`, `build_runner`) → load the matching skills.
+
+## Configure mode
+
+When invoked as `/flutter-how-to configure`, add this block to the project's `CLAUDE.md` (create it if missing), listing only the skills that match the project's dependencies:
+
+```markdown
+## Required Flutter skills
+
+Before writing or reviewing code in this repo, load:
+- flutter-how-to (always)
+- flutter-widgets, flutter-layout (UI work)
+- flutter-riverpod (state — this project uses Riverpod)
+- dart-networking, dart-json-serialization (API layer)
+- flutter-testing (any change under lib/ needs a test)
+```

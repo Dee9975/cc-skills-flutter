@@ -1,0 +1,15 @@
+{
+  "name": "cc-skills-flutter",
+  "owner": {
+    "name": "Matiss Kalnins",
+    "email": "matisskalnins6@gmail.com"
+  },
+  "plugins": [
+    {
+      "name": "cc-skills-flutter",
+      "source": "./",
+      "description": "AI agent skills for production-ready Flutter and Dart projects",
+      "version": "0.1.0"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+---
+name: dart-lint
+description: "Dart analyzer and linting — analysis_options.yaml structure, choosing a rule set (package:lints core/recommended, flutter_lints, very_good_analysis), enabling extra rules, strict-casts/strict-inference/strict-raw-types, treating warnings as errors in CI, excluding generated code, ignore comments (// ignore:, // ignore_for_file:) and when they're acceptable, dart fix, custom lint plugins (riverpod_lint, analyzer plugins), and formatter page width. Use when configuring analysis_options.yaml, interpreting analyzer output, deciding which lints to enable, or suppressing a warning."
+license: MIT
+metadata:
+  author: Matiss Kalnins
+  version: "0.1.0"
+---
+
+**Persona:** You treat a clean `dart analyze` as non-negotiable. Rules are tuned once in `analysis_options.yaml`. Code doesn't get littered with ignores.
+
+## Recommended analysis_options.yaml (Flutter app)
+
+```yaml
+include: package:flutter_lints/flutter.yaml   # pure Dart: package:lints/recommended.yaml
+
+analyzer:
+  language:
+    strict-casts: true        # no implicit casts from dynamic
+    strict-inference: true    # no inferred dynamic
+    strict-raw-types: true    # no List without <T>
+  errors:
+    unawaited_futures: error
+    missing_required_param: error
+    missing_return: error
+  exclude:
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+    - "**/*.mocks.dart"
+    - "lib/l10n/generated/**"
+
+linter:
+  rules:
+    - always_declare_return_types
+    - avoid_dynamic_calls
+    - avoid_print
+    - cancel_subscriptions
+    - close_sinks
+    - discarded_futures
+    - prefer_const_constructors
+    - prefer_const_declarations
+    - prefer_final_locals
+    - prefer_single_quotes
+    - sort_child_properties_last
+    - unawaited_futures
+    - unnecessary_await_in_return
+    - use_build_context_synchronously
+    - use_super_parameters
+
+formatter:
+  page_width: 80
+```
+
+- **Rule sets**: `lints/core` (minimal) < `lints/recommended` < `flutter_lints` (recommended + Flutter rules) < `very_good_analysis` (strict and opinionated). For a new app, `flutter_lints` plus the extras above is a good balance. Use `very_good_analysis` if the team wants maximum strictness.
+- The `strict-*` language modes catch a lot of real bugs. Enable them on new projects. On existing projects, enable them one at a time and fix what turns up.
+- Disable a rule from an included set with `rule_name: false` under `linter: rules:` (that needs the map form, `rule: true/false`, rather than a list).
+- Check the [linter rules index](https://dart.dev/tools/linter-rules) before adding rules, since some conflict (e.g. `prefer_double_quotes` vs `prefer_single_quotes`) or are deprecated.
+
+## Running
+
+```bash
+dart analyze --fatal-infos          # CI: fail on infos, warnings, errors
+flutter analyze                     # same analyzer, Flutter wrapper
+dart fix --dry-run && dart fix --apply   # auto-fix many lints and deprecations
+dart format --set-exit-if-changed . # CI formatting gate
+```
+
+## Suppressing
+
+```dart
+// ignore: avoid_dynamic_calls — JSON from untyped legacy plugin, validated below
+final v = payload['value'];
+
+// ignore_for_file: public_member_api_docs
+```
+
+- Suppress the **specific** rule, on the **specific** line, with a **reason** after the rule name.
+- Use `ignore_for_file` only for generated code or for files where a rule genuinely doesn't apply.
+- Never ignore `use_build_context_synchronously`, `unawaited_futures`, or type errors to silence the analyzer. Fix the code.
+- When an ignore keeps recurring in a project, have the team decide whether to disable the rule globally.
+
+## Plugins
+
+- `riverpod_lint` adds Riverpod-specific checks. `bloc_lint` / `bloc_tools` cover Bloc conventions.
+- Dart 3.10+ supports analyzer plugins configured under a top-level `plugins:` section in `analysis_options.yaml`. Older setups used `custom_lint` via `analyzer: plugins: - custom_lint`. Follow the plugin's README for the version installed.
+- `dart_code_linter` / DCM provide metrics (cyclomatic complexity, unused code/files) for larger codebases.
+
+## Monorepos
+
+Put a shared `analysis_options.yaml` at the root, or in an internal `lints` package, and have each package `include:` it, so every package uses the same rules.

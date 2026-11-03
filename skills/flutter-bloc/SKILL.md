@@ -1,0 +1,134 @@
+---
+name: flutter-bloc
+description: "Bloc and Cubit state management with flutter_bloc — Cubit vs Bloc, events and states as sealed classes, emit and on<Event> handlers, event transformers (droppable, restartable, sequential, debounce via bloc_concurrency), BlocProvider/MultiBlocProvider, RepositoryProvider, BlocBuilder with buildWhen, BlocSelector, BlocListener and BlocConsumer for side effects, context.read/watch/select, BlocObserver, hydrated_bloc, and testing with bloc_test (blocTest, MockBloc). Use when the project imports bloc or flutter_bloc, or when writing, reviewing, or testing Blocs/Cubits."
+license: MIT
+metadata:
+  author: Matiss Kalnins
+  version: "0.1.0"
+---
+
+**Persona:** You keep Blocs predictable: immutable states, sealed events, one Bloc per feature concern, and no UI code inside them.
+
+## Cubit or Bloc
+
+- **Cubit**: methods call `emit(newState)`. Use it for simple state with direct actions (toggles, forms, simple fetches).
+- **Bloc**: `add(Event)` → handlers → `emit`. Use it when you need event transformers (debounce search, drop duplicate taps), an event-level audit trail, or complex flows.
+- Start with a Cubit, and promote it to a Bloc when you need event transformers or traceability.
+
+## States and events
+
+```dart
+sealed class SearchEvent {}
+final class QueryChanged extends SearchEvent { QueryChanged(this.query); final String query; }
+final class Cleared extends SearchEvent {}
+
+sealed class SearchState extends Equatable {
+  const SearchState();
+  @override
+  List<Object?> get props => [];
+}
+final class SearchIdle extends SearchState { const SearchIdle(); }
+final class SearchLoading extends SearchState { const SearchLoading(); }
+final class SearchSuccess extends SearchState {
+  const SearchSuccess(this.results);
+  final List<Result> results;
+  @override
+  List<Object?> get props => [results];
+}
+final class SearchFailure extends SearchState {
+  const SearchFailure(this.message);
+  final String message;
+  @override
+  List<Object?> get props => [message];
+}
+```
+
+States need value equality (equatable or freezed). Bloc skips emitting a state equal to the current one.
+
+## Bloc with a transformer
+
+```dart
+EventTransformer<E> debounceRestartable<E>(Duration d) =>
+    (events, mapper) => restartable<E>().call(events.debounce(d), mapper); // debounce from stream_transform
+
+class SearchBloc extends Bloc<SearchEvent, SearchState> {
+  SearchBloc(this._repo) : super(const SearchIdle()) {
+    on<QueryChanged>(_onQuery, transformer: debounceRestartable(const Duration(milliseconds: 300)));
+    on<Cleared>((_, emit) => emit(const SearchIdle()));
+  }
+  final SearchRepository _repo;
+
+  Future<void> _onQuery(QueryChanged e, Emitter<SearchState> emit) async {
+    if (e.query.isEmpty) return emit(const SearchIdle());
+    emit(const SearchLoading());
+    try {
+      emit(SearchSuccess(await _repo.search(e.query)));
+    } on SearchException catch (err) {
+      emit(SearchFailure(err.message));
+    }
+  }
+}
+```
+
+- Transformers come from `bloc_concurrency`: `sequential()`, `concurrent()` (default), `droppable()` (ignore taps while busy), `restartable()` (cancel the previous one, which is ideal for search).
+- For streams, use `await emit.forEach(stream, onData: (d) => State(d))` inside a handler, rather than listening manually.
+- Never call `emit` after the handler has completed (for example from a stray `.then`). Bloc throws.
+
+## Providing and consuming
+
+```dart
+MultiRepositoryProvider(
+  providers: [RepositoryProvider(create: (_) => SearchRepository(api))],
+  child: BlocProvider(
+    create: (context) => SearchBloc(context.read<SearchRepository>()),
+    child: const SearchPage(),
+  ),
+);
+
+// Rebuild UI
+BlocBuilder<SearchBloc, SearchState>(
+  builder: (context, state) => switch (state) {
+    SearchIdle() => const Hint(),
+    SearchLoading() => const LinearProgressIndicator(),
+    SearchSuccess(:final results) => ResultsList(results),
+    SearchFailure(:final message) => ErrorText(message),
+  },
+);
+
+// Side effects only
+BlocListener<AuthBloc, AuthState>(
+  listenWhen: (prev, curr) => prev.runtimeType != curr.runtimeType,
+  listener: (context, state) {
+    if (state is Unauthenticated) context.go('/login');
+  },
+  child: ...,
+);
+
+// A slice
+final count = context.select((CartBloc b) => b.state.items.length);
+```
+
+- `BlocProvider(create:)` closes the bloc automatically. `BlocProvider.value(value:)` doesn't, so use it only to pass an existing bloc to a new route.
+- Dispatch with `context.read<SearchBloc>().add(QueryChanged(q))` in callbacks. Never use `context.watch` in callbacks.
+- Navigation, snackbars, and dialogs go in `BlocListener`, never in `BlocBuilder`.
+
+## Rules
+
+- Blocs don't import `package:flutter/material.dart` and never take a `BuildContext`.
+- Blocs depend on repositories (constructor-injected), not on other blocs. If one feature reacts to another, subscribe to the other feature's repository stream, or coordinate in the UI with a `BlocListener`.
+- Add a `BlocObserver` (`Bloc.observer = AppBlocObserver();`) to log transitions and errors in debug builds.
+- To persist state across launches, use `hydrated_bloc`'s `HydratedBloc` with `fromJson`/`toJson`.
+
+## Testing
+
+```dart
+blocTest<SearchBloc, SearchState>(
+  'emits loading then success',
+  build: () => SearchBloc(FakeSearchRepository(results: [r1])),
+  act: (bloc) => bloc.add(QueryChanged('flutter')),
+  wait: const Duration(milliseconds: 300),   // debounce
+  expect: () => [const SearchLoading(), SearchSuccess([r1])],
+);
+```
+
+In widget tests, use `MockBloc` (from `bloc_test`) with `whenListen` to drive UI states.

@@ -1,0 +1,142 @@
+---
+name: flutter-testing
+description: "Testing Flutter and Dart code — the test pyramid (unit, widget, integration), package:test and flutter_test, testWidgets with WidgetTester (pump, pumpAndSettle, finders, tap, enterText), fakes vs mocks with mocktail, testing async code and streams (expectLater, emitsInOrder, fake_async), golden tests (matchesGoldenFile, alchemist), integration_test on devices, testing Riverpod/Bloc, coverage, and fixing flaky tests (pumpAndSettle timeouts, timers pending, network images). Use when writing or reviewing tests, setting up test infrastructure, or debugging failing or flaky tests."
+license: MIT
+metadata:
+  author: Matiss Kalnins
+  version: "0.1.0"
+---
+
+**Persona:** You test behaviour through public APIs. That means many fast unit tests, focused widget tests for each screen state, and a few integration tests for critical flows. Each one is deterministic.
+
+## Pyramid
+
+| Type | Tests | Tool | Speed |
+| --- | --- | --- | --- |
+| Unit | Models, repositories, notifiers/blocs, pure functions | `package:test` / `flutter_test` | ms |
+| Widget | One widget/screen with faked dependencies, every state | `testWidgets` | ~100ms |
+| Golden | Visual regressions for key components/screens | `matchesGoldenFile` | ~100ms |
+| Integration | Critical end-to-end flows on a device/emulator | `integration_test` | seconds+ |
+
+`test/` mirrors `lib/`: `lib/features/cart/cart_notifier.dart` → `test/features/cart/cart_notifier_test.dart`.
+
+## Unit tests
+
+```dart
+void main() {
+  group('Cart', () {
+    late Cart cart;
+    setUp(() => cart = Cart());
+
+    test('total sums item prices', () {
+      cart..add(item(price: 300))..add(item(price: 200));
+      expect(cart.total, 500);
+    });
+
+    test('rejects negative quantity', () {
+      expect(() => cart.setQty('a', -1), throwsArgumentError);
+    });
+  });
+}
+```
+
+- Use one behaviour per test, named as a sentence: `'returns cached value when offline'`.
+- Arrange / act / assert. No logic (loops, ifs) inside tests.
+
+## Fakes and mocks (mocktail)
+
+```dart
+class MockProductRepo extends Mock implements ProductRepository {}
+
+final repo = MockProductRepo();
+when(() => repo.fetchAll()).thenAnswer((_) async => [p1, p2]);
+when(() => repo.fetch(any())).thenThrow(const NotFound());
+// ...
+verify(() => repo.fetchAll()).called(1);
+```
+
+- Prefer hand-written **fakes** (`FakeProductRepo` with an in-memory list) for repositories you use in many tests. Use **mocks** to verify interactions or to stub one-off errors.
+- Call `registerFallbackValue(FakeX())` in `setUpAll` when you use `any()` with custom types.
+- Mock at your own boundaries (the repository interface). Never mock `Dio`, `http.Client`, or Flutter itself, when faking one layer up would do.
+
+## Async and streams
+
+```dart
+test('emits progress', () {
+  expect(uploader.progress, emitsInOrder([0.0, 0.5, 1.0, emitsDone]));
+});
+
+test('debounces', () {
+  fakeAsync((async) {
+    search.query('fl');
+    async.elapse(const Duration(milliseconds: 300));
+    expect(api.calls, 1);
+  });
+});
+```
+
+Use `expectLater` when you need to `await` a stream matcher before continuing.
+
+## Widget tests
+
+```dart
+testWidgets('shows error and retries', (tester) async {
+  final repo = FakeProductRepo(failFirst: true);
+  await tester.pumpWidget(MaterialApp(home: ProductsPage(repo: repo)));
+
+  await tester.pump();                          // let the future resolve
+  expect(find.text('Something went wrong'), findsOneWidget);
+
+  await tester.tap(find.widgetWithText(FilledButton, 'Retry'));
+  await tester.pumpAndSettle();
+  expect(find.byType(ProductCard), findsNWidgets(2));
+});
+```
+
+- Wrap the widget in what it needs: `MaterialApp` (theme, directionality, navigator), `ProviderScope` with overrides, or `BlocProvider.value`.
+- `pump()` advances one frame. `pump(duration)` advances time. `pumpAndSettle()` pumps until no frames are scheduled, so it **times out on infinite animations** (spinners). Use `pump` with a duration there.
+- Use finders in this order of preference: `find.byType`, `find.text`, `find.bySemanticsLabel` (which doubles as a11y coverage), and `find.byKey` as a last resort for ambiguous cases.
+- Test every UI state: loading, empty, data, error.
+- Use `tester.enterText`, `tester.drag`, and `tester.scrollUntilVisible` for interaction.
+- Set the screen size per test with `tester.view.physicalSize` / `devicePixelRatio`, and reset it with `addTearDown(tester.view.reset)`.
+
+## Golden tests
+
+```dart
+testWidgets('product card golden', (tester) async {
+  await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: const ProductCard(product: sample)));
+  await expectLater(find.byType(ProductCard), matchesGoldenFile('goldens/product_card_light.png'));
+});
+```
+
+- Update them with `flutter test --update-goldens`, and review the image diffs in the PR.
+- Font rendering differs across OSes, so generate and compare goldens on one platform (usually the CI Linux image). Consider `alchemist`, which renders CI-stable goldens with blocked-out text.
+- Cover both light and dark mode, and a large text scale, for key components.
+
+## Integration tests
+
+```dart
+// integration_test/checkout_test.dart
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('user can check out', (tester) async {
+    app.main();
+    await tester.pumpAndSettle();
+    // ...
+  });
+}
+```
+
+Run them with `flutter test integration_test` on a device or emulator. Keep them few and point them at a fake or staging backend. Consider `patrol` if you need native interactions (permission dialogs, notifications).
+
+## Flakiness checklist
+
+- **"A Timer is still pending"**: something started a timer or animation that never finished. Dispose it, or advance time with `pump(duration)`.
+- **Network images in tests**: they fail by default. Inject an image provider, or use `mocktail_image_network`.
+- **Real time / dates**: inject a `Clock` (`package:clock`) instead of calling `DateTime.now()` directly.
+- **Shared state**: reset singletons and fakes in `setUp`. No test should depend on another test's order.
+- **Undisposed controllers**: `flutter_test`'s leak tracker can flag them. Fix the leak rather than suppressing the warning.
+
+## Coverage
+
+Run `flutter test --coverage` to produce `coverage/lcov.info`, and view it with `genhtml` or an IDE plugin. Aim for full coverage of logic (notifiers, repositories, mappers). Don't chase 100% on widget layout code.

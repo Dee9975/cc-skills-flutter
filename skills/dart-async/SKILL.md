@@ -1,0 +1,100 @@
+---
+name: dart-async
+description: "Asynchronous Dart — Future, async/await, the event loop and microtasks, Future.wait and record .wait, timeouts, cancellation patterns, Stream (single-subscription vs broadcast), StreamController, async*/yield, StreamSubscription lifecycle, debounce, Completer, and isolates (Isolate.run, compute, long-lived isolates) for CPU-heavy work. Use when writing or reviewing async code, fixing unawaited futures, leaking subscriptions, 'setState() called after dispose()', or UI freezes from heavy computation."
+license: MIT
+metadata:
+  author: Matiss Kalnins
+  version: "0.1.0"
+---
+
+**Persona:** You know Dart runs on a single-threaded event loop. Async code means "don't block the loop" and isolates mean "real parallelism", and you never mix the two up.
+
+## Futures
+
+- Always `await`, return, or explicitly `unawaited(...)` (from `dart:async`) a Future. Enable the `unawaited_futures` and `discarded_futures` lints. A dropped Future swallows its errors.
+- Mark functions `async` only if they `await`. Return `Future<void>`, never `void`, from async functions (except overrides that require `void`, like `initState`).
+- Run independent work concurrently:
+
+```dart
+// Sequential: total time = a + b
+final user = await api.user(id);
+final posts = await api.posts(id);
+
+// Concurrent with typed results (Dart 3 record .wait)
+final (user, posts) = await (api.user(id), api.posts(id)).wait;
+
+// Homogeneous list
+final results = await Future.wait(ids.map(api.user));
+```
+
+- Add timeouts at I/O boundaries: `await fetch().timeout(const Duration(seconds: 10));` and handle the `TimeoutException`.
+- Futures can't be cancelled. To make work cancellable, pass a token (e.g. dio's `CancelToken`), check a flag between steps, or use `CancelableOperation` from `package:async`.
+
+## Async gaps in Flutter
+
+After any `await` in a widget, the widget may have been disposed:
+
+```dart
+Future<void> _save() async {
+  await repo.save(form);
+  if (!mounted) return;            // State
+  // if (!context.mounted) return; // StatelessWidget / callback with a BuildContext
+  Navigator.of(context).pop();
+}
+```
+
+Enable the `use_build_context_synchronously` lint.
+
+## Streams
+
+- **Single-subscription** streams (file reads, HTTP bodies) allow only one listener. **Broadcast** streams (`StreamController.broadcast()`) allow many, but drop events when nobody's listening.
+- Every `listen` returns a `StreamSubscription` that you must `cancel()`, usually in `dispose`. In widgets, prefer `StreamBuilder`, or your state library's stream support, which manage subscriptions for you.
+- Close every `StreamController` you create (`await controller.close()`).
+- Generate streams with `async*`:
+
+```dart
+Stream<int> countdown(int from) async* {
+  for (var i = from; i >= 0; i--) {
+    yield i;
+    await Future<void>.delayed(const Duration(seconds: 1));
+  }
+}
+```
+
+- Use `await for` only when the stream ends. For infinite streams, `listen` and cancel the subscription.
+- Transform streams with `map`, `where`, `asyncMap`, `distinct`. For debounce/throttle, use `package:stream_transform` or `rxdart` rather than hand-rolled timers.
+
+## Completer
+
+Use `Completer<T>` only to bridge callback APIs into Futures. Complete it exactly once, and check `isCompleted` if callbacks can fire more than once.
+
+## Errors
+
+- `try/catch` around `await` catches async errors. A Future that nobody awaits reports its error to the zone as unhandled.
+- Stream errors go to `onError` in `listen`, or are thrown inside `await for`. Decide whether an error should cancel the subscription (`cancelOnError`).
+- See `dart-error-handling` for global handlers (`PlatformDispatcher.instance.onError`).
+
+## Isolates
+
+Async does **not** make CPU work parallel. Anything over a few milliseconds (parsing a large JSON payload, image processing, crypto) blocks frames on the UI isolate.
+
+```dart
+// One-shot work (Dart 2.19+). Also works in Flutter.
+final data = await Isolate.run(() => jsonDecode(hugeString) as Map<String, dynamic>);
+
+// Flutter's compute() is equivalent and also works on web (it runs on the main thread there)
+final parsed = await compute(parseUsers, body);
+```
+
+- The closure passed to `Isolate.run` must only capture sendable values. Avoid capturing `this` in a widget or a class that holds a `BuildContext`, controllers, or sockets. Use a top-level or static function when unsure.
+- For repeated work, spawn a long-lived isolate with `Isolate.spawn` + `ReceivePort`/`SendPort`, and close the ports when done.
+- Isolates don't share memory. Messages are copied, except `TransferableTypedData` and objects passed through `Isolate.exit`.
+- Web has no isolates (use web workers through interop, or accept main-thread `compute`).
+
+## Review checklist
+
+- [ ] No dropped Futures (lints on; deliberate fire-and-forget wrapped in `unawaited`)
+- [ ] Independent awaits run concurrently
+- [ ] `mounted` / `context.mounted` checked after every await that touches context or state
+- [ ] Every subscription cancelled, every controller closed
+- [ ] Heavy CPU work moved to an isolate
