@@ -1,6 +1,6 @@
 ---
 name: dart-networking
-description: "HTTP networking in Dart and Flutter — dio with Retrofit-generated API clients (@RestApi, @GET/@POST, @Path/@Query/@Body, retrofit_generator) in each feature's api/ folder, a single configured Dio, base URLs and timeouts, interceptors for auth tokens, refresh-token flows with request queuing, retries with backoff, cancellation (CancelToken), repositories returning Result via Result.guard, mapping DioException/HTTP status codes to AppFailure, pagination, file upload/download with progress, WebSockets, caching, offline handling, TLS and certificate pinning, and mocking HTTP in tests. Use when building an API client, adding auth headers, handling network errors, or reviewing data-layer code."
+description: "HTTP networking in Dart and Flutter — dio with Retrofit-generated API clients (@RestApi, @GET/@POST, @Path/@Query/@Body, retrofit_generator) in each feature's api/ folder, token-based authentication through a Dio QueuedInterceptor (attach, single-flight refresh on 401 via a separate plain Dio, public endpoints via @Extra, secure token storage, session expiry), a single configured Dio, base URLs and timeouts, interceptors for auth tokens, refresh-token flows with request queuing, retries with backoff, cancellation (CancelToken), repositories returning Result via Result.guard, mapping DioException/HTTP status codes to AppFailure, pagination, file upload/download with progress, WebSockets, caching, offline handling, TLS and certificate pinning, and mocking HTTP in tests. Use when building an API client, adding auth headers, handling network errors, or reviewing data-layer code."
 license: MIT
 metadata:
   author: Matiss Kalnins
@@ -29,66 +29,173 @@ dev_dependencies:
   freezed: ^3.0.0
 ```
 
-## The Dio instance (core/api/dio_provider.dart)
+## Token-based authentication: Dio interceptors only
+
+Tokens are attached, refreshed, and cleared by **one `QueuedInterceptor` on the shared Dio**. Never put tokens anywhere else:
+
+- No `@Header("Authorization")` on Retrofit endpoints, and no header building in repositories or providers.
+- Public endpoints (login, sign-up, refresh) opt out with `@Extra({"auth": false})`.
+- Tokens live in `flutter_secure_storage` behind a `TokenStore`, never in `SharedPreferences`.
+- The refresh call and the retry go through a **separate Dio without the auth interceptor**. Retrying through the same Dio can deadlock the queued interceptor on a second 401.
+
+```
+core/api/
+  dio_provider.dart        # tokenStoreProvider, plainDioProvider, dioProvider, SessionExpiry
+  auth_interceptor.dart    # attaches + refreshes tokens
+  auth_refresh_api.dart    # Retrofit client for POST /auth/refresh (on the plain Dio)
+  auth_tokens_dto.dart     # AuthTokensDto, RefreshRequestDto
+  token_store.dart         # secure storage wrapper
+```
 
 ```dart
-Dio createDio({required String baseUrl, required TokenStore tokens}) {
-  final dio = Dio(BaseOptions(
-    baseUrl: baseUrl,
-    connectTimeout: const Duration(seconds: 10),
-    receiveTimeout: const Duration(seconds: 20),
-    headers: {"Accept": "application/json"},
-  ));
-  dio.interceptors.addAll([
-    AuthInterceptor(tokens, dio),
-    if (kDebugMode) LogInterceptor(requestBody: true, responseBody: true),
-  ]);
-  return dio;
+// core/api/token_store.dart
+final class const TokenStore(final FlutterSecureStorage _storage) {
+  Future<String?> access() => _storage.read(key: "access_token");
+
+  Future<String?> refreshToken() => _storage.read(key: "refresh_token");
+
+  Future<void> save({required String access, required String refresh}) async {
+    await _storage.write(key: "access_token", value: access);
+    await _storage.write(key: "refresh_token", value: refresh);
+  }
+
+  Future<void> clear() => _storage.deleteAll();
 }
 ```
 
-- Create it once in `core/api/` (`@Riverpod(keepAlive: true) Dio dio(Ref ref) => createDio(...)`), and hand it to every feature's Retrofit client. Never construct `Dio()` per request or inside a feature.
-- The base URL comes from the environment config (`--dart-define-from-file`), never hard-coded.
+```dart
+// core/api/auth_refresh_api.dart
+@RestApi()
+abstract class AuthRefreshApi {
+  factory AuthRefreshApi(Dio dio) = _AuthRefreshApi;
 
-## Auth and token refresh
+  @POST("/auth/refresh")
+  @Extra({"auth": false})
+  Future<AuthTokensDto> refresh(@Body() RefreshRequestDto body);
+}
+```
 
 ```dart
-class AuthInterceptor extends QueuedInterceptor {   // queues requests while refreshing
-  AuthInterceptor(this._tokens, this._dio);
-  final TokenStore _tokens;
-  final Dio _dio;
-
+// core/api/auth_interceptor.dart
+/// Attaches the access token to every request and refreshes it once on a 401.
+/// Requests marked with `@Extra({"auth": false})` are sent without a token.
+final class AuthInterceptor({
+  required final TokenStore _tokens,
+  required final AuthRefreshApi _refreshApi,
+  required final Dio _retryClient,          // a Dio WITHOUT this interceptor
+  required final void Function() _onSessionExpired,
+}) extends QueuedInterceptor {
   @override
-  Future<void> onRequest(RequestOptions o, RequestInterceptorHandler h) async {
+  Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
+    if (options.extra["auth"] == false) return handler.next(options);
     final token = await _tokens.access();
-    if (token case final t?) o.headers["Authorization"] = "Bearer $t";
-    h.next(o);
+    handler.next(switch (token) {
+      final t? => options.copyWith(
+          headers: {...options.headers, "Authorization": "Bearer $t"},
+          extra: {...options.extra, "accessToken": t},
+        ),
+      null => options,
+    });
   }
 
   @override
-  Future<void> onError(DioException e, ErrorInterceptorHandler h) async {
-    if (e.response?.statusCode != 401 || e.requestOptions.extra["retried"] == true) {
-      return h.next(e);
-    }
-    switch (await Result.guard(_refreshAndRetry(e.requestOptions))) {
-      case Ok(:final value):
-        h.resolve(value);
-      case Err():
-        await _tokens.clear();   // forces logout via auth state
-        h.next(e);
+  Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
+    final request = err.requestOptions;
+    final isRetryable = err.response?.statusCode == 401 &&
+        request.extra["auth"] != false &&
+        request.extra["retried"] != true;
+    if (!isRetryable) return handler.next(err);
+
+    switch (await Result.guard(_retryWithFreshToken(request))) {
+      case Ok(value: final response?):
+        handler.resolve(response);
+      case Err(failure: Offline() || TimeoutFailure()):
+        handler.next(err);                   // transient: keep the session
+      case Ok() || Err():
+        await _tokens.clear();               // no refresh token, or refresh rejected
+        _onSessionExpired();
+        handler.next(err);
     }
   }
 
-  Future<Response<dynamic>> _refreshAndRetry(RequestOptions original) async {
-    await _tokens.refresh();     // must use a separate Dio without this interceptor
-    final retry = original..extra["retried"] = true;
-    retry.headers["Authorization"] = "Bearer ${await _tokens.access()}";
-    return _dio.fetch(retry);
+  /// Retries [request] with a fresh token, or returns null when there is no session.
+  Future<Response<dynamic>?> _retryWithFreshToken(RequestOptions request) async {
+    final token = await _freshToken(request);
+    if (token == null) return null;
+    return _retryClient.fetch<dynamic>(request.copyWith(
+      headers: {...request.headers, "Authorization": "Bearer $token"},
+      extra: {...request.extra, "retried": true},
+    ));
+  }
+
+  Future<String?> _freshToken(RequestOptions request) async {
+    final current = await _tokens.access();
+    if (current case final t? when t != request.extra["accessToken"]) return t;   // another request already refreshed
+    final refreshToken = await _tokens.refreshToken();
+    if (refreshToken == null) return null;
+    final tokens = await _refreshApi.refresh(RefreshRequestDto(refreshToken: refreshToken));
+    await _tokens.save(access: tokens.accessToken, refresh: tokens.refreshToken);
+    return tokens.accessToken;
   }
 }
 ```
 
-Store tokens in secure storage (`flutter_secure_storage`), not in `SharedPreferences`.
+```dart
+// core/api/dio_provider.dart
+BaseOptions _baseOptions() => BaseOptions(
+      baseUrl: Env.apiUrl,
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 20),
+      headers: {"Accept": "application/json"},
+    );
+
+@Riverpod(keepAlive: true)
+TokenStore tokenStore(Ref ref) => const TokenStore(FlutterSecureStorage());
+
+/// Bumped when the refresh token is rejected. The auth feature `ref.listen`s to it and signs out.
+@Riverpod(keepAlive: true)
+class SessionExpiry extends _$SessionExpiry {
+  @override
+  int build() => 0;
+
+  void expire() => state = state + 1;
+}
+
+/// Bare client without the auth interceptor: used for the refresh call and for retries.
+@Riverpod(keepAlive: true)
+Dio plainDio(Ref ref) => Dio(_baseOptions());
+
+/// The client every feature's Retrofit API uses.
+@Riverpod(keepAlive: true)
+Dio dio(Ref ref) {
+  final plain = ref.watch(plainDioProvider);
+  return Dio(_baseOptions())
+    ..interceptors.addAll([
+      AuthInterceptor(
+        tokens: ref.watch(tokenStoreProvider),
+        refreshApi: AuthRefreshApi(plain),
+        retryClient: plain,
+        onSessionExpired: ref.read(sessionExpiryProvider.notifier).expire,
+      ),
+      if (kDebugMode) LogInterceptor(requestBody: true, responseBody: true),
+    ]);
+}
+```
+
+What this handles:
+
+| Situation | Behavior |
+| --- | --- |
+| Expired access token | One refresh, then the original request is retried with the new token |
+| Several requests get a 401 at once | The queue runs one refresh. Later requests see that the token already changed and just retry |
+| Offline or timeout during refresh | The session is kept, and the caller gets the original failure (`Offline` / `TimeoutFailure`) |
+| Refresh token missing or rejected | Tokens are cleared, `SessionExpiry` fires, and the router's auth redirect sends the user to `/login` |
+| Public endpoint (`@Extra({"auth": false})`) | Sent without a token, never refreshed |
+
+- Login stores the returned tokens through `TokenStore.save` in the auth repository. Logout calls `TokenStore.clear`.
+- `RequestOptions` are copied with `copyWith`, never mutated.
+- Create each Dio once (keepAlive providers in `core/api/`), and never construct `Dio()` per request or inside a feature. The base URL comes from the environment config.
+- Test the interceptor against a fake `HttpClientAdapter` on both Dios, and `FlutterSecureStorage.setMockInitialValues({...})`. Cover the five rows above.
 
 ## Error mapping
 
@@ -174,7 +281,7 @@ final class ProductsRepository {
 }
 ```
 
-- Use `@Headers({...})` / `@Header("X-Foo")` for per-endpoint headers. Auth headers come from the shared interceptor, never from the endpoint.
+- Use `@Headers({...})` / `@Header("X-Foo")` for per-endpoint headers. Auth headers come from the shared interceptor, never from the endpoint. Mark public endpoints with `@Extra({"auth": false})`.
 - Use `HttpResponse<T>` as the return type only when you need status codes or response headers.
 - Move large payload parsing to an isolate (see `dart-json-serialization`). Retrofit supports a custom `Parser` (`@RestApi(parser: Parser.FlutterCompute)`) for that.
 - Cancel in-flight requests when the screen or provider is disposed (`ref.onDispose(cancel.cancel)`).

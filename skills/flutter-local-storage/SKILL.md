@@ -37,6 +37,7 @@ final mode = cached.getString("themeMode");
 ```
 
 - Prefer these over the legacy `SharedPreferences.getInstance()` in new code.
+- Create `SharedPreferencesWithCache` once in `main.dart` and inject it with `sharedPreferencesProvider.overrideWithValue(prefs)`, so every repository reads it synchronously (see `flutter-riverpod`).
 - Wrap access in a small `SettingsRepository` with typed getters. Key strings live in one place.
 - Not for large data, lists of records, or anything secret.
 

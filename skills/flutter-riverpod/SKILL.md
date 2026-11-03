@@ -15,13 +15,15 @@ metadata:
 
 ```yaml
 dependencies:
-  flutter_riverpod: ^3.0.0
-  riverpod_annotation: ^3.0.0
+  flutter_riverpod: ^3.4.0
+  riverpod_annotation: ^4.0.0
 dev_dependencies:
   build_runner: any
-  riverpod_generator: ^3.0.0
-  riverpod_lint: ^3.0.0   # enable it per riverpod_lint's README (analysis_options plugins:)
+  riverpod_generator: ^4.0.0
+  riverpod_lint: ^3.1.0   # enable it per riverpod_lint's README (analysis_options plugins:)
 ```
+
+Verified together: flutter_riverpod 3.4.3, riverpod_annotation 4.0.7, riverpod_generator 4.0.9. Provider files only need `import "package:riverpod_annotation/riverpod_annotation.dart";`, which re-exports `Ref`. Widgets import `flutter_riverpod`.
 
 `runApp(const ProviderScope(child: App()));`. Run `dart run build_runner watch -d` while developing.
 
@@ -80,6 +82,55 @@ class ProductList extends _$ProductList {
 - A Notifier has no mutable fields other than `state`. Dependencies are read through `ref`, and anything else that changes over time is part of `state`.
 - Lift UI state into notifiers too (selected tab, filters, expanded items, form drafts), scoped to the route with autoDispose. Don't keep it in a `ConsumerStatefulWidget`.
 - Only connector widgets (`ConsumerWidget`, `Consumer`) touch `ref`. Pass values and notifier methods down as plain props and callbacks to presentational `StatelessWidget`s.
+
+## Async-initialized dependencies: create in main.dart, inject with overrideWithValue
+
+Some app-wide objects can only be created asynchronously: `SharedPreferencesWithCache.create()`, `PackageInfo.fromPlatform()`, a loaded config, an initialized SDK. **Don't make them `FutureProvider`s.** Every consumer would then have to handle an `AsyncValue` for something that's ready before the first frame. Instead:
+
+1. Declare a **synchronous**, keepAlive provider whose body throws `UnimplementedError`. That only runs if someone forgets the override, which is a programmer mistake (see `dart-error-handling`).
+2. Create the values in `main.dart` before `runApp`, in parallel.
+3. Inject them with `overrideWithValue` on the root `ProviderScope`.
+
+```dart
+// core/storage/shared_preferences_provider.dart
+@Riverpod(keepAlive: true)
+SharedPreferencesWithCache sharedPreferences(Ref ref) =>
+    throw UnimplementedError("sharedPreferencesProvider must be overridden in main.dart");
+
+@Riverpod(keepAlive: true)
+PackageInfo packageInfo(Ref ref) =>
+    throw UnimplementedError("packageInfoProvider must be overridden in main.dart");
+
+// Downstream providers stay synchronous: no AsyncValue anywhere in the chain
+@Riverpod(keepAlive: true)
+SettingsRepository settingsRepository(Ref ref) => SettingsRepository(ref.watch(sharedPreferencesProvider));
+```
+
+```dart
+// main.dart
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // error handlers first (see dart-error-handling), so startup failures are reported
+  final (prefs, info) = await (
+    SharedPreferencesWithCache.create(
+      cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {"themeMode", "locale"}),
+    ),
+    PackageInfo.fromPlatform(),
+  ).wait;
+
+  runApp(ProviderScope(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      packageInfoProvider.overrideWithValue(info),
+    ],
+    child: const App(),
+  ));
+}
+```
+
+- Use this only for things that are needed **app-wide** and are **fast** to create, because they delay the first frame. Keep the list short and await them together with the record `.wait`. A slow or feature-specific async value stays an `AsyncNotifier`/`FutureProvider` with a loading state.
+- Objects that can be constructed synchronously (`FlutterSecureStorage`, `Dio`, drift's lazily opened database) are ordinary providers and need no override.
+- Tests override the same providers with in-memory or fake instances. Forgetting the override fails loudly with the `UnimplementedError`.
 
 ## Results into AsyncValue
 
@@ -175,6 +226,9 @@ Check the `retry` callback signature against the installed Riverpod version.
 - For a mutation that should show its own progress, set `state = const AsyncLoading()`, then `state = (await repo.save(x)).toAsyncValue();` after checking `ref.mounted`.
 
 ## Testing
+
+Override async-initialized providers exactly like `main.dart` does: `sharedPreferencesProvider.overrideWithValue(inMemoryPrefs)`.
+
 
 ```dart
 test("cart adds items", () {

@@ -17,8 +17,14 @@ lib/
   app.dart                         # MaterialApp.router, theme, localization
   core/                            # infrastructure shared by every feature (no feature logic)
     api/
-      dio_provider.dart            # the single configured Dio + interceptors
+      dio_provider.dart            # tokenStore, plainDio, dio (+ AuthInterceptor), SessionExpiry
+      auth_interceptor.dart        # token attach + refresh (see dart-networking)
+      auth_refresh_api.dart        # Retrofit client for /auth/refresh on the plain Dio
+      auth_tokens_dto.dart
+      token_store.dart             # flutter_secure_storage wrapper
       dio_failure.dart             # mapDioError
+    storage/
+      shared_preferences_provider.dart   # overridden in main.dart (see flutter-riverpod)
     result/
       result.dart                  # sealed Result<T>: Ok / Err, Result.guard
       app_failure.dart             # sealed AppFailure + AppFailure.from
@@ -36,7 +42,6 @@ lib/
         auth_api.g.dart            # generated
       models/
         login_request_dto.dart     # wire models (+ .freezed.dart / .g.dart)
-        token_response_dto.dart
         user_dto.dart
         user.dart                  # domain model the rest of the app uses
       repositories/
@@ -144,7 +149,8 @@ abstract class AuthApi {
   factory AuthApi(Dio dio) = _AuthApi;
 
   @POST("/auth/login")
-  Future<TokenResponseDto> login(@Body() LoginRequestDto body);
+  @Extra({"auth": false})                 // public endpoint: no token attached
+  Future<AuthTokensDto> login(@Body() LoginRequestDto body);
 
   @GET("/auth/me")
   Future<UserDto> me();
@@ -225,16 +231,18 @@ class LoginScreen extends ConsumerWidget {
 ```dart
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // error handlers (see dart-error-handling)
-  final prefs = await SharedPreferencesWithCache.create(cacheOptions: const SharedPreferencesWithCacheOptions());
+  // error handlers first (see dart-error-handling)
+  final prefs = await SharedPreferencesWithCache.create(
+    cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {"themeMode", "locale"}),
+  );
   runApp(ProviderScope(
-    overrides: [prefsProvider.overrideWithValue(prefs)],
+    overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
     child: const App(),
   ));
 }
 ```
 
-Keep it short: initialize only what the first frame needs.
+Keep it short: initialize only what the first frame needs. Async-created, app-wide values are injected with `overrideWithValue` so their providers stay synchronous (see `flutter-riverpod`).
 
 ## Monorepos
 

@@ -14,7 +14,7 @@ metadata:
 1. **Everything that can fail returns `Future<Result<T>>`** (or `Result<T>`): repositories, services, platform wrappers, storage.
 2. **`Result.guard` is the only `try`/`catch` in the codebase.** Third-party code (dio, Retrofit, plugins, `jsonDecode`) still throws, and `Result.guard` turns that into an `Err` at the lowest layer.
 3. **Callers pattern-match** with `switch` (exhaustive over `Ok`/`Err` and over the sealed `AppFailure`). There's no `if (result.isOk)` or `!` unwrapping.
-4. **Don't throw** in app code. The only exceptions: `valueOrThrow()` inside a Riverpod `build()` (see below), `fromJson` factories rejecting invalid JSON (caught by the surrounding `guard`), and `ArgumentError`/`StateError` for programmer misuse, which are bugs rather than failures.
+4. **Don't throw** in app code. The only exceptions: `valueOrThrow()` inside a Riverpod `build()` (see below), `fromJson` factories rejecting invalid JSON (caught by the surrounding `guard`), `UnimplementedError` in placeholder providers that `main.dart` overrides (see `flutter-riverpod`), and `ArgumentError`/`StateError` for programmer misuse. Those last are bugs, not failures.
 5. **Bugs aren't failures.** A `Result` models expected failures (offline, unauthorized, bad data). Genuine bugs still reach the global handlers and crash reporting.
 
 ## The Result type (core/result/result.dart)
