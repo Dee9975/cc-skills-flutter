@@ -88,13 +88,15 @@ class AppDatabase extends _$AppDatabase {
 ## Offline-first repository pattern
 
 ```dart
-Stream<List<Product>> watchProducts() => _db.watchProducts();   // UI reads from DB only
+final class const ProductsRepository(final ProductsApi _api, final AppDatabase _db) {
+  Stream<List<Product>> watchProducts() => _db.watchProducts();   // UI reads from the DB only
 
-Future<Result<void>> refresh() async => Result.guard(_refresh());
+  Future<Result<void>> refresh() => Result.guard(_refresh());
 
-Future<void> _refresh() async {
-  final remote = await _api.fetchProducts();
-  await _db.replaceProducts(remote.map((d) => d.toEntity()));   // DB stream emits
+  Future<void> _refresh() async {
+    final remote = await _api.list();
+    await _db.replaceProducts(remote);   // one batch write; the watch() stream emits
+  }
 }
 }
 ```

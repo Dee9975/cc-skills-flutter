@@ -59,7 +59,7 @@ class ProductList extends _$ProductList {
   Future<List<Product>> build() async =>
       (await ref.watch(productRepositoryProvider).fetchAll()).valueOrThrow();   // Result → AsyncValue
 
-  Future<void> addProduct(CreateProductDto p) async {
+  Future<void> addProduct(CreateProductRequest p) async {
     final result = await ref.read(productRepositoryProvider).create(p);
     if (!ref.mounted) return;
     switch (result) {
@@ -179,14 +179,15 @@ class ProductsPage extends ConsumerWidget {
 // Bad
 ref.watch(productListProvider).when(
   data: (products) => ProductGrid(products: products),
-  error: (e, _) => ErrorView(message: failureMessage(e)),
+  error: (e, _) => ErrorView(message: "$e"),
   loading: () => const Spinner(),
 );
 
 // Good
 switch (ref.watch(productListProvider)) {
   AsyncData(:final value) => ProductGrid(products: value),
-  AsyncError(:final error) => ErrorView(message: failureMessage(error)),
+  AsyncError(error: AppFailure(:final userMessage)) => ErrorView(message: userMessage),
+  AsyncError() => const ErrorView(message: "Something went wrong."),
   AsyncLoading() => const Spinner(),
 }
 

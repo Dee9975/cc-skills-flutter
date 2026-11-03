@@ -1,6 +1,6 @@
 ---
 name: dart-json-serialization
-description: "JSON models and data classes in Dart 3.13+ with primary constructors — freezed 4 + json_serializable models declared as `class const Name({required final T field}) with _$Name`, concise `factory fromJson` and explicit toJson, @JsonSerializable/@JsonKey on header parameters, Dart default values instead of @Default, IList/ISet/IMap from fast_immutable_collections for immutable collections, sealed unions as a sealed base with primary-constructor subclasses and a switch-based fromJson discriminator, freezed state classes without JSON, enums with unknown fallbacks, build_runner, DTO vs domain models, dates, numbers, null vs missing, and parsing large payloads in isolates. Use when writing or reviewing models, DTOs, freezed classes, or serialization code."
+description: "JSON models and data classes in Dart 3.13+ with primary constructors — freezed 4 + json_serializable models declared as `class const Name({required final T field}) with _$Name`, concise `factory fromJson` and explicit toJson, @JsonSerializable/@JsonKey on header parameters, Dart default values instead of @Default, IList/ISet/IMap from fast_immutable_collections for immutable collections, sealed unions as a sealed base with primary-constructor subclasses and a switch-based fromJson discriminator, freezed state classes without JSON, enums with unknown fallbacks, build_runner, one model per entity (no DTO/domain split by default), dates, numbers, null vs missing, and parsing large payloads in isolates. Use when writing or reviewing models, DTOs, freezed classes, or serialization code."
 license: MIT
 metadata:
   author: Matiss Kalnins
@@ -66,16 +66,16 @@ enum ProductStatus { active, archived, unknown }
 
 @freezed
 @JsonSerializable(fieldRename: .snake, explicitToJson: true)
-class const ProductDto({
+class const Product({
   required final String id,
   required final int priceCents,                                   // ← "price_cents"
-  final IList<VariantDto> variants = const IListConst([]),
+  final IList<Variant> variants = const IListConst([]),
   @JsonKey(unknownEnumValue: ProductStatus.unknown)   // Object-typed parameter: no shorthand possible
   final ProductStatus status = .unknown,
-}) with _$ProductDto {
-  factory fromJson(Map<String, dynamic> json) => _$ProductDtoFromJson(json);
+}) with _$Product {
+  factory fromJson(Map<String, dynamic> json) => _$ProductFromJson(json);
 
-  Map<String, dynamic> toJson() => _$ProductDtoToJson(this);
+  Map<String, dynamic> toJson() => _$ProductToJson(this);
 }
 ```
 
@@ -97,6 +97,12 @@ sealed class Payment {
       };
 
   Map<String, dynamic> toJson();
+
+  // Exhaustive: adding a subclass breaks this until it's handled
+  String get label => switch (this) {
+        CardPayment(:final last4) => "Card •••• $last4",
+        PaypalPayment(:final email) => "PayPal $email",
+      };
 }
 
 @freezed
@@ -116,12 +122,6 @@ class const PaypalPayment({required final String email}) extends Payment with _$
   @override
   Map<String, dynamic> toJson() => {"type": "paypal", ..._$PaypalPaymentToJson(this)};
 }
-
-// Exhaustive matching: adding a subclass breaks every switch until it's handled
-String label(Payment p) => switch (p) {
-      CardPayment(:final last4) => "Card •••• $last4",
-      PaypalPayment(:final email) => "PayPal $email",
-    };
 ```
 
 The discriminator lives in the base `fromJson` as a `switch`, and each subclass writes its own `"type"` back in `toJson`.
@@ -148,10 +148,10 @@ When a model needs JSON but not `copyWith` or generated equality, mark it `@immu
 ```dart
 @immutable
 @JsonSerializable()
-final class const UserDto({required final String id, required final String name, final String? email}) {
-  factory fromJson(Map<String, dynamic> json) => _$UserDtoFromJson(json);
+final class const User({required final String id, required final String name, final String? email}) {
+  factory fromJson(Map<String, dynamic> json) => _$UserFromJson(json);
 
-  Map<String, dynamic> toJson() => _$UserDtoToJson(this);
+  Map<String, dynamic> toJson() => _$UserToJson(this);
 }
 ```
 
@@ -175,11 +175,19 @@ final class const UserDto({required final String id, required final String name,
 - If the analyzer reports "Undefined name '_$UserFromJson'", check the `part "x.g.dart";` directive and the file name, then rerun the build. "The method 'toJson' isn't defined" means the explicit `toJson()` line is missing.
 - Exclude generated files from analysis (`**/*.g.dart`, `**/*.freezed.dart`).
 
-## DTOs vs domain models
+## One model per entity
 
-Models live in the feature that owns them: `features/<feature>/models/`. Retrofit clients in `api/` take and return the `*Dto` classes, and repositories map them to domain models with a `toDomain()` method (or an extension) before anything leaves the data layer.
+Models live in the feature that owns them: `features/<feature>/models/`. **One class per entity, named for what it is** (`User`, `Product`, `LoginRequest`), with no `Dto` suffix. Retrofit returns these models directly, and the repository passes them straight through. There's no second "domain" copy and no mapping step.
 
-For APIs you don't control, keep `ProductDto` (it mirrors the JSON) separate from `Product` (what the app needs). The domain then doesn't break when the API renames a field. For simple APIs that match the domain, one model is fine.
+Add a separate app-side class only when the API's shape really doesn't fit the app (deeply nested legacy payloads, several endpoints merged into one object). Then the conversion is an explicit named constructor on the app model, written out in full, and the repository calls it:
+
+```dart
+@freezed
+class const Product({required final String id, required final String title, required final int priceCents}) with _$Product {
+  factory fromLegacy(LegacyProductResponse r) =>
+      Product(id: r.data.sku, title: r.data.attributes.name, priceCents: r.data.pricing.amountCents);
+}
+```
 
 ## Gotchas
 

@@ -20,15 +20,12 @@ lib/
       dio_provider.dart            # tokenStore, plainDio, dio (+ AuthInterceptor), SessionExpiry
       auth_interceptor.dart        # token attach + refresh (see dart-networking)
       auth_refresh_api.dart        # Retrofit client for /auth/refresh on the plain Dio
-      auth_tokens_dto.dart
+      auth_tokens.dart
       token_store.dart             # flutter_secure_storage wrapper
-      dio_failure.dart             # mapDioError
     storage/
       shared_preferences_provider.dart   # overridden in main.dart (see flutter-riverpod)
     result/
-      result.dart                  # sealed Result<T>: Ok / Err, Result.guard
-      app_failure.dart             # sealed AppFailure + AppFailure.from
-      result_riverpod.dart         # toAsyncValue / valueOrThrow
+      result.dart                  # Result<T> (Ok / Err, guard, toAsyncValue, valueOrThrow) + AppFailure
     router/router.dart             # composes each feature's routes
     theme/app_theme.dart
     env/env.dart                   # String.fromEnvironment values
@@ -41,9 +38,8 @@ lib/
         auth_api.dart              # @RestApi Retrofit interface
         auth_api.g.dart            # generated
       models/
-        login_request_dto.dart     # wire models (+ .freezed.dart / .g.dart)
-        user_dto.dart
-        user.dart                  # domain model the rest of the app uses
+        login_request.dart         # freezed + json_serializable (+ .freezed.dart / .g.dart)
+        user.dart                  # the one User model: Retrofit returns it, the UI shows it
       repositories/
         auth_repository.dart
       providers/
@@ -79,9 +75,9 @@ A feature only creates the folders it needs. A settings feature with no backend 
 | `screens/` | Route-level **connector** widgets. They read providers and map state to component props. One screen per route. | own `providers/`, `components/`, `models/`; `core/`; other features' barrels |
 | `components/` | **Presentational** widgets: immutable, deterministic, values and callbacks only (see `flutter-widgets`) | own `components/`, `models/`; `core/components/`, `core/theme/` |
 | `providers/` | Riverpod providers: DI wiring for the api and repositories, and the Notifiers that own the feature's state | own `repositories/`, `models/`; `core/`; other features' barrels |
-| `repositories/` | Data access for the feature. Wraps every api call in `Result.guard`, maps DTOs to domain models, caches. Returns `Future<Result<T>>` | own `api/`, `models/`; `core/api/`, `core/result/` |
+| `repositories/` | Data access for the feature. Wraps every api call in `Result.guard` and caches where needed. Returns `Future<Result<T>>` | own `api/`, `models/`; `core/api/`, `core/result/` |
 | `api/` | Retrofit `@RestApi` interfaces and their generated `.g.dart` files. Nothing hand-written beyond the interface. | own `models/` |
-| `models/` | Immutable freezed/json_serializable DTOs (`*_dto.dart`) and domain models | own `models/` |
+| `models/` | Immutable freezed/json_serializable models, one per entity (see `dart-json-serialization`) | own `models/` |
 
 Dependency direction inside a feature is one way:
 
@@ -93,7 +89,7 @@ screens ─▶ providers ─▶ repositories ─▶ api
 
 - Components never import providers, repositories, or api. If a part of a screen needs its own narrow subscription for rebuild performance, write it as a small connector widget in `screens/` (or private to the screen file), not in `components/`.
 - Screens never import repositories or api directly. They go through providers.
-- Only repositories see DTOs, and nothing above `api/` ever sees an exception. Repositories return `Result<T>`, providers turn results into `AsyncValue<T>`, and screens match on domain models and `AppFailure`.
+- Nothing above `api/` ever sees an exception. Repositories return `Result<T>`, providers turn results into `AsyncValue<T>`, and screens match on domain models and `AppFailure`.
 
 ## Cross-feature rules
 
@@ -106,7 +102,7 @@ export "models/user.dart" show User;
 export "providers/auth_session.dart" show authSessionProvider, AuthSession;
 ```
 
-- Never import another feature's `api/`, `repositories/`, `components/`, or DTOs. If two features need the same widget, move it to `core/components/`. If they need the same data, one feature owns it and exports a provider through its barrel.
+- Never import another feature's `api/`, `repositories/`, `components/`, or models that its barrel doesn't export. If two features need the same widget, move it to `core/components/`. If they need the same data, one feature owns it and exports a provider through its barrel.
 - No circular feature dependencies. If `orders` and `products` need each other, extract the shared piece into a new feature or into `core/`.
 - `core/` never imports from `features/`. The only exception is `core/router/router.dart`, which composes the feature route lists.
 
@@ -137,8 +133,8 @@ GoRouter router(Ref ref) => GoRouter(
 | DI provider | `auth_repository_provider.dart` | `authRepositoryProvider` |
 | Repository | `auth_repository.dart` | `AuthRepository` |
 | Retrofit API | `auth_api.dart` | `AuthApi` |
-| Wire model | `user_dto.dart` | `UserDto` |
-| Domain model | `user.dart` | `User` |
+| Model | `user.dart` | `User` |
+| Request body | `login_request.dart` | `LoginRequest` |
 
 ## A feature end to end
 
@@ -150,10 +146,10 @@ abstract class AuthApi {
 
   @POST("/auth/login")
   @Extra({"auth": false})                 // public endpoint: no token attached
-  Future<AuthTokensDto> login(@Body() LoginRequestDto body);
+  Future<AuthTokens> login(@Body() LoginRequest body);
 
   @GET("/auth/me")
-  Future<UserDto> me();
+  Future<User> me();
 }
 
 // providers/auth_api_provider.dart
@@ -172,20 +168,16 @@ final class AuthRepository {
   final TokenStore _tokens;
 
   Future<Result<User>> login({required String email, required String password}) async {
-    final request = LoginRequestDto(email: email, password: password);
+    final request = LoginRequest(email: email, password: password);
     return Result.guard(_login(request));
   }
 
-  Future<Result<User>> me() async {
-    final result = await Result.guard(_api.me());
-    return result.map((dto) => dto.toDomain());
-  }
+  Future<Result<User>> me() => Result.guard(_api.me());
 
-  Future<User> _login(LoginRequestDto request) async {
+  Future<User> _login(LoginRequest request) async {
     final tokens = await _api.login(request);
     await _tokens.save(access: tokens.accessToken, refresh: tokens.refreshToken);
-    final dto = await _api.me();
-    return dto.toDomain();
+    return _api.me();
   }
 }
 
@@ -255,6 +247,6 @@ Keep it short: initialize only what the first frame needs. Async-created, app-wi
 - [ ] New code lives under the feature that owns it; nothing feature-specific in `core/`
 - [ ] Components import no providers, repositories, or api
 - [ ] Screens don't import repositories or api
-- [ ] DTOs never leave `repositories/`; repositories return `Result<T>`, never throw
+- [ ] Repositories return `Result<T>` and never throw
 - [ ] Cross-feature imports go through the feature barrel only
 - [ ] `test/` mirrors the feature folders

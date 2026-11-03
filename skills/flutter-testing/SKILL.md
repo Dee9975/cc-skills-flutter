@@ -71,17 +71,28 @@ verify(() => repo.fetchAll()).called(1);
 ## Testing Result values
 
 ```dart
+class MockAuthApi extends Mock implements AuthApi {}
+
+setUpAll(() => registerFallbackValue(const LoginRequest(email: "", password: "")));
+
 test("login maps 401 to Unauthorized", () async {
-  final repo = AuthRepository(FakeAuthApi(loginError: dioError(401)), FakeTokenStore());
+  final api = MockAuthApi();
+  when(() => api.login(any())).thenThrow(DioException(       // the API is third-party code: it throws
+    requestOptions: RequestOptions(),
+    type: .badResponse,
+    response: Response(requestOptions: RequestOptions(), statusCode: 401),
+  ));
+  final repo = AuthRepository(api, FakeTokenStore());
 
   final result = await repo.login(email: "a@b.c", password: "wrong");
 
   expect(result, isA<Err<User>>().having((r) => r.failure, "failure", isA<Unauthorized>()));
 });
 
-test("me returns the mapped user", () async {
-  final repo = AuthRepository(FakeAuthApi(me: userDto), FakeTokenStore());
-  expect(await repo.me(), Ok(user));   // Ok has value equality
+test("me returns the user", () async {
+  final api = MockAuthApi();
+  when(() => api.me()).thenAnswer((_) async => user);
+  expect(await AuthRepository(api, FakeTokenStore()).me(), Ok(user));   // Ok has value equality
 });
 ```
 

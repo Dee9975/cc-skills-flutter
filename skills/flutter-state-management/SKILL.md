@@ -34,6 +34,17 @@ class const CartState({                                   // primary constructor
   final AppFailure? syncFailure,                         // last failed save, shown by the UI
 }) with _$CartState {
   int get total => items.fold(0, (sum, i) => sum + i.price);   // derived, not stored
+
+  CartState add(Item item) => copyWith(items: items.add(item));
+
+  CartState remove(String id) => copyWith(items: items.removeWhere((i) => i.id == id));
+
+  CartState toggleExpanded(String id) => copyWith(
+        expandedIds: switch (expandedIds.contains(id)) {
+          true => expandedIds.remove(id),
+          false => expandedIds.add(id),
+        },
+      );
 }
 ```
 
@@ -46,20 +57,7 @@ class const CartState({                                   // primary constructor
 
 ## Pure transitions
 
-Put the logic in pure functions (or pure methods on the state), and keep the notifier or bloc a thin shell around them:
-
-```dart
-extension CartTransitions on CartState {
-  CartState add(Item item) => copyWith(items: items.add(item));
-  CartState remove(String id) => copyWith(items: items.removeWhere((i) => i.id == id));
-  CartState toggleExpanded(String id) => copyWith(
-        expandedIds: switch (expandedIds.contains(id)) {
-          true => expandedIds.remove(id),
-          false => expandedIds.add(id),
-        },
-      );
-}
-```
+State changes are pure methods on the state class itself (`add`, `remove`, `toggleExpanded` above), not free functions or extensions. The notifier or bloc stays a thin shell that calls them.
 
 Pure transitions are deterministic and can be unit-tested with no mocks: `expect(CartState().add(a).add(b).total, 500)`.
 
@@ -115,7 +113,7 @@ class CartList extends StatelessWidget { ... }   // presentational: values + cal
 
 - **Widgets**: render props and forward intents. No business rules, no I/O, no meaningful mutable state.
 - **Notifier / Bloc / View model**: the single owner. It applies pure transitions, calls repositories, and maps results into state.
-- **Repository**: data access, caching, mapping. It returns immutable domain models.
+- **Repository**: data access and caching. It returns immutable models wrapped in `Result`.
 - Side effects (snackbars, navigation) run in listeners (`ref.listen`, `BlocListener`), never in `build`.
 
 ## Review checklist

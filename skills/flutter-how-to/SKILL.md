@@ -25,6 +25,7 @@ metadata:
 10. **Primary-constructor models.** Every freezed and json_serializable class uses a Dart 3.13 primary constructor (`class const Person({required final String name}) with _$Person`) with `IList`/`ISet`/`IMap` collections and an explicit `toJson` (see `dart-json-serialization`).
 11. **Dot shorthands.** Wherever the expected type is known, write enum values, static members, and named constructors with `.`: `mainAxisAlignment: .center`, `padding: const .all(8)`, `case .active:`, `status == .archived` (see `dart-code-style`).
 12. **Auth through Dio interceptors; async singletons through overrides.** Tokens are attached and refreshed only by the shared Dio's `AuthInterceptor` (see `dart-networking`). App-wide values that need async creation are built in `main.dart` and injected with `overrideWithValue`, never as `FutureProvider`s (see `flutter-riverpod`).
+13. **Keep it simple.** No top-level helper functions and no extensions on your own types. Helpers are private methods on the class that owns the data. No speculative abstractions or copy-only model layers. Write the most direct code that works (see `dart-code-style`).
 
 If any skill's guidance seems to conflict with these, these win. For example, never fix a performance problem by moving state back into a `StatefulWidget`. Narrow the subscription instead.
 

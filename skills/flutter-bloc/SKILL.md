@@ -48,12 +48,13 @@ States are deeply immutable and need value equality (equatable or freezed). Ever
 ## Bloc with a transformer
 
 ```dart
-EventTransformer<E> debounceRestartable<E>(Duration d) =>
-    (events, mapper) => restartable<E>().call(events.debounce(d), mapper); // debounce from stream_transform
-
 class SearchBloc extends Bloc<SearchEvent, SearchState> {
   SearchBloc(this._repo) : super(const SearchIdle()) {
-    on<QueryChanged>(_onQuery, transformer: debounceRestartable(const Duration(milliseconds: 300)));
+    on<QueryChanged>(
+      _onQuery,
+      // debounce (stream_transform), then cancel the previous search (bloc_concurrency)
+      transformer: (events, mapper) => restartable<QueryChanged>().call(events.debounce(const Duration(milliseconds: 300)), mapper),
+    );
     on<Cleared>((_, emit) => emit(const SearchIdle()));
   }
   final SearchRepository _repo;
@@ -90,7 +91,7 @@ BlocBuilder<SearchBloc, SearchState>(
     SearchIdle() => const Hint(),
     SearchLoading() => const LinearProgressIndicator(),
     SearchSuccess(:final results) => SearchHitList(results),
-    SearchFailure(:final failure) => ErrorText(failureMessage(failure)),
+    SearchFailure(:final failure) => ErrorText(failure.userMessage),
   },
 );
 

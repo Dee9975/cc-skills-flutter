@@ -13,7 +13,7 @@ metadata:
 
 - **dio** is the HTTP client: interceptors, cancellation, progress, and typed errors.
 - **Retrofit** (`retrofit` + `retrofit_generator`) generates the API clients. Each feature declares its endpoints as an `@RestApi` interface in `features/<feature>/api/` (see `flutter-project-layout`). No hand-written `dio.get(...)` calls for REST endpoints.
-- Request and response bodies are immutable freezed / json_serializable DTOs in the feature's `models/`.
+- Request and response bodies are immutable freezed / json_serializable models in the feature's `models/`, one per entity (see `dart-json-serialization`).
 - `package:http` only appears in pure-Dart tools or packages that can't depend on dio.
 
 ```yaml
@@ -43,7 +43,7 @@ core/api/
   dio_provider.dart        # tokenStoreProvider, plainDioProvider, dioProvider, SessionExpiry
   auth_interceptor.dart    # attaches + refreshes tokens
   auth_refresh_api.dart    # Retrofit client for POST /auth/refresh (on the plain Dio)
-  auth_tokens_dto.dart     # AuthTokensDto, RefreshRequestDto
+  auth_tokens.dart     # AuthTokens, RefreshRequest
   token_store.dart         # secure storage wrapper
 ```
 
@@ -71,7 +71,7 @@ abstract class AuthRefreshApi {
 
   @POST("/auth/refresh")
   @Extra({"auth": false})
-  Future<AuthTokensDto> refresh(@Body() RefreshRequestDto body);
+  Future<AuthTokens> refresh(@Body() RefreshRequest body);
 }
 ```
 
@@ -133,7 +133,7 @@ final class AuthInterceptor({
     if (current case final t? when t != request.extra["accessToken"]) return t;   // another request already refreshed
     final refreshToken = await _tokens.refreshToken();
     if (refreshToken == null) return null;
-    final tokens = await _refreshApi.refresh(RefreshRequestDto(refreshToken: refreshToken));
+    final tokens = await _refreshApi.refresh(RefreshRequest(refreshToken: refreshToken));
     await _tokens.save(access: tokens.accessToken, refresh: tokens.refreshToken);
     return tokens.accessToken;
   }
@@ -142,13 +142,6 @@ final class AuthInterceptor({
 
 ```dart
 // core/api/dio_provider.dart
-BaseOptions _baseOptions() => BaseOptions(
-      baseUrl: Env.apiUrl,
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 20),
-      headers: {"Accept": "application/json"},
-    );
-
 @Riverpod(keepAlive: true)
 TokenStore tokenStore(Ref ref) => const TokenStore(FlutterSecureStorage());
 
@@ -163,13 +156,18 @@ class SessionExpiry extends _$SessionExpiry {
 
 /// Bare client without the auth interceptor: used for the refresh call and for retries.
 @Riverpod(keepAlive: true)
-Dio plainDio(Ref ref) => Dio(_baseOptions());
+Dio plainDio(Ref ref) => Dio(BaseOptions(
+      baseUrl: Env.apiUrl,
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 20),
+      headers: {"Accept": "application/json"},
+    ));
 
 /// The client every feature's Retrofit API uses.
 @Riverpod(keepAlive: true)
 Dio dio(Ref ref) {
   final plain = ref.watch(plainDioProvider);
-  return Dio(_baseOptions())
+  return Dio(plain.options.copyWith())   // same base options, separate instance
     ..interceptors.addAll([
       AuthInterceptor(
         tokens: ref.watch(tokenStoreProvider),
@@ -199,24 +197,7 @@ What this handles:
 
 ## Error mapping
 
-`AppFailure.from` (in `core/result/`, see `dart-error-handling`) calls this for every `DioException` that `Result.guard` catches, so repositories never map errors by hand:
-
-```dart
-AppFailure mapDioError(DioException e, StackTrace st) => switch (e.type) {
-  .connectionTimeout ||
-  .receiveTimeout ||
-  .sendTimeout => TimeoutFailure(st),
-  .connectionError => Offline(st),
-  .cancel => Cancelled(st),
-  .badResponse => switch (e.response?.statusCode) {
-      401 => Unauthorized(st),
-      404 => NotFound(st),
-      final code? when code >= 500 => ServerFailure(code, "Server error", st),
-      final code => ServerFailure(code, _messageFrom(e.response?.data), st),
-    },
-  .badCertificate || .unknown => UnknownFailure(e, st),
-};   // exhaustive over the enum: no `_`, so a new dio type is a compile error
-```
+Repositories never map errors by hand. `Result.guard` hands every `DioException` to `AppFailure.from`, whose private `_fromDio` method maps the error type and status code to `Offline`, `TimeoutFailure`, `Unauthorized`, `NotFound`, `ServerFailure`, and so on (see `dart-error-handling`).
 
 ## Retrofit API clients
 
@@ -225,8 +206,8 @@ AppFailure mapDioError(DioException e, StackTrace st) => switch (e.type) {
 import "package:dio/dio.dart";
 import "package:retrofit/retrofit.dart";
 
-import "../models/product_dto.dart";
-import "../models/create_product_dto.dart";
+import "../models/product.dart";
+import "../models/create_product_request.dart";
 
 part "products_api.g.dart";
 
@@ -235,17 +216,17 @@ abstract class ProductsApi {
   factory ProductsApi(Dio dio) = _ProductsApi;   // baseUrl comes from the shared Dio
 
   @GET("/products")
-  Future<List<ProductDto>> list({
+  Future<List<Product>> list({
     @Query("page") int page = 1,
     @Query("limit") int limit = 20,
     @CancelRequest() CancelToken? cancelToken,
   });
 
   @GET("/products/{id}")
-  Future<ProductDto> byId(@Path("id") String id);
+  Future<Product> byId(@Path("id") String id);
 
   @POST("/products")
-  Future<ProductDto> create(@Body() CreateProductDto body);
+  Future<Product> create(@Body() CreateProductRequest body);
 
   @DELETE("/products/{id}")
   Future<void> delete(@Path("id") String id);
@@ -261,29 +242,24 @@ abstract class ProductsApi {
 ```
 
 - Run `dart run build_runner build -d` to generate `products_api.g.dart`. Never edit generated files.
-- The interface holds only endpoint declarations. The feature's repository wraps every call in `Result.guard` (see `dart-error-handling`) and maps DTOs to domain models:
+- The interface holds only endpoint declarations. The feature's repository wraps every call in `Result.guard` (see `dart-error-handling`):
 
 ```dart
 // features/products/repositories/products_repository.dart
-final class ProductsRepository {
-  const ProductsRepository(this._api);
-  final ProductsApi _api;
+final class const ProductsRepository(final ProductsApi _api) {
 
   Future<Result<IList<Product>>> page(int page, {CancelToken? cancel}) async {
     final result = await Result.guard(_api.list(page: page, cancelToken: cancel));
-    return result.map((dtos) => IList(dtos.map((d) => d.toDomain())));
+    return result.map((products) => products.lock);   // List → IList (fast_immutable_collections)
   }
 
-  Future<Result<Product>> create(CreateProductDto body) async {
-    final result = await Result.guard(_api.create(body));
-    return result.map((dto) => dto.toDomain());
-  }
+  Future<Result<Product>> create(CreateProductRequest body) => Result.guard(_api.create(body));
 }
 ```
 
 - Use `@Headers({...})` / `@Header("X-Foo")` for per-endpoint headers. Auth headers come from the shared interceptor, never from the endpoint. Mark public endpoints with `@Extra({"auth": false})`.
 - Use `HttpResponse<T>` as the return type only when you need status codes or response headers.
-- Move large payload parsing to an isolate (see `dart-json-serialization`). Retrofit supports a custom `Parser` (`@RestApi(parser: Parser.FlutterCompute)`) for that.
+- Retrofit parses responses on the main isolate, which is fine for typical payloads. Profile before doing anything about very large ones (see `flutter-performance`).
 - Cancel in-flight requests when the screen or provider is disposed (`ref.onDispose(cancel.cancel)`).
 - Retry **only idempotent** requests (GET, PUT, DELETE), with exponential backoff and jitter (e.g. `dio_smart_retry`), and never on 4xx.
 - Pagination: track `page`/`cursor` and `hasMore` in state. Load the next page when the list nears its end, and ignore duplicate triggers while a load is in flight.

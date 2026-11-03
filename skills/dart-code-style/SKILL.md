@@ -1,6 +1,6 @@
 ---
 name: dart-code-style
-description: "Dart code style and naming conventions from Effective Dart — dart format (tall style), lowerCamelCase/UpperCamelCase/snake_case rules, file and library naming, imports ordering, double-quoted strings only, dot shorthands for enums and static members (.center, .all(8), .fromSeed), no var (final, const, or an explicit type for mutable variables), type annotations, doc comments (///), private members, getters, cascades, collection literals, and control flow with switch expressions, if-case, and guard clauses instead of if/else chains. Use when writing or reviewing Dart/Flutter code, naming things, or settling style questions. Analyzer configuration lives in dart-lint."
+description: "Dart code style and naming conventions from Effective Dart — dart format (tall style), lowerCamelCase/UpperCamelCase/snake_case rules, file and library naming, imports ordering, simplicity (no top-level helper functions, no extensions on own types, no speculative abstraction — helpers are private methods on the owning class), double-quoted strings only, dot shorthands for enums and static members (.center, .all(8), .fromSeed), no var (final, const, or an explicit type for mutable variables), type annotations, doc comments (///), private members, getters, cascades, collection literals, and control flow with switch expressions, if-case, and guard clauses instead of if/else chains. Use when writing or reviewing Dart/Flutter code, naming things, or settling style questions. Analyzer configuration lives in dart-lint."
 license: MIT
 metadata:
   author: Matiss Kalnins
@@ -96,6 +96,33 @@ int get count => _items.length;
 - Use tear-offs: `items.forEach(print)`, `onPressed: _submit`. Prefer `for` loops over `forEach` with a closure body.
 - Don't use `new`. Don't write `this.` unless it disambiguates.
 
+## Keep it simple
+
+**Write the most direct code that does the job. Every helper, layer, and abstraction has to earn its place.**
+
+- **No top-level helper functions, private or public.** Logic that belongs to a type is a method or getter on that class: a private method (`_refresh()`), a private static method (`static AppFailure _fromDio(...)`), or a getter (`failure.userMessage`, `cart.total`). Allowed top-level functions: `main`, Riverpod functional providers (`@riverpod Dio dio(Ref ref)`), and generated code.
+- **No extensions on your own types.** Put the method in the class (`CartState.add`, `Result.toAsyncValue`). Use extensions only to add behavior to types you don't own, and only when it's used in several places.
+- **Inline one-off logic.** A two-line expression used once stays where it's used. Extract a private method only when it names a real step (`_login`, `_freshToken`), is reused, or keeps a method readable.
+- **No speculative abstraction.** No interface with a single implementation (every Dart class is already an implicit interface, so tests `implements` the concrete class), no base classes or wrappers "for later", no generic utilities, and no extra model layers that just copy fields (see `dart-json-serialization`). Add the abstraction when the second real use shows up.
+- **Prefer plain language features over machinery.** Use a `switch` instead of a map of callbacks, a method call instead of an event bus, and a field instead of a getter that just returns it.
+- **Widgets are the exception:** UI pieces become small widget classes, never `_buildX()` methods (see `flutter-widgets`).
+
+```dart
+// Bad: free-floating helpers and an extension on our own type
+String _formatPrice(int cents) => "€${(cents / 100).toStringAsFixed(2)}";
+extension CartX on CartState {
+  String get formattedTotal => _formatPrice(total);
+}
+
+// Good: the behavior lives on the class that owns the data
+@freezed
+class const CartState({final IList<Item> items = const IListConst([])}) with _$CartState {
+  int get total => items.fold(0, (sum, i) => sum + i.price);
+
+  String get formattedTotal => "€${(total / 100).toStringAsFixed(2)}";
+}
+```
+
 ## Dot shorthands (Dart 3.10+)
 
 **Use the `.` shorthand wherever the expected type is known.** That covers enum values, static constants and getters, static methods, and named constructors:
@@ -154,19 +181,19 @@ Keep the longhand when:
 | Ranges and thresholds | relational patterns: `switch (n) { < 0 => ..., 0 => ..., _ => ... }` |
 
 ```dart
-// Bad
-String label(Order o) {
-  if (o.status == Status.paid) {
+// Bad (a getter on Order)
+String get label {
+  if (status == Status.paid) {
     return "Paid";
-  } else if (o.status == Status.shipped && o.trackingId != null) {
-    return "Shipped (${o.trackingId})";
+  } else if (status == Status.shipped && trackingId != null) {
+    return "Shipped ($trackingId)";
   } else {
     return "Pending";
   }
 }
 
 // Good
-String label(Order o) => switch (o) {
+String get label => switch (this) {
       Order(status: .paid) => "Paid",
       Order(status: .shipped, :final trackingId?) => "Shipped ($trackingId)",
       _ => "Pending",
@@ -212,7 +239,7 @@ Order: `dart:` → `package:` → relative, each group alphabetized, separated b
 
 - Classes are immutable unless they wrap a framework-owned mutable object (a controller, a socket, a stream controller). Every field is `final`, constructors are `const` where possible, and hand-written value classes carry `@immutable` from `package:meta`.
 - `final` isn't enough for collections. Fields in models and state are `IList`/`ISet`/`IMap` from `fast_immutable_collections`. Use `List.unmodifiable(...)` only at a boundary that requires a plain `List`.
-- Models, DTOs, and state classes use **primary constructors** with freezed (`class const Person({required final String name}) with _$Person`). See `dart-json-serialization`.
+- Models and state classes use **primary constructors** with freezed (`class const Person({required final String name}) with _$Person`). See `dart-json-serialization`.
 - No public setters and no mutating methods on models. "Changing" a value returns a new instance (`copyWith`, or a transition method returning the new value).
 - Locals are `final` unless reassigned. Never mutate a collection you received as a parameter. Build a new one.
 - Use records for small immutable value groupings.
@@ -231,6 +258,8 @@ Order: `dart:` → `package:` → relative, each group alphabetized, separated b
 - [ ] No `var` anywhere; `final`/`const` by default; mutable variables have an explicit type
 - [ ] No `else`/`else if`: switch expressions/statements, `if case`, or guard clauses instead
 - [ ] Switches over sealed/enum types are exhaustive without `_`/`default`
+- [ ] No top-level helper functions or extensions on own types; logic lives in methods on the owning class
+- [ ] No speculative abstractions, wrappers, or copy-only model layers
 - [ ] Double-quoted strings only
 - [ ] Dot shorthands for enum values, static members, and named constructors wherever the type is known
 - [ ] No stray `dynamic`
