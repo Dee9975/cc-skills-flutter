@@ -208,9 +208,7 @@ final class AuthRepository {
 }
 
 // screens/login_screen.dart: the connector
-class LoginScreen extends ConsumerWidget {
-  const LoginScreen({super.key});
-
+class const LoginScreen({super.key}) extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final form = ref.watch(loginFormProvider);

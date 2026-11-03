@@ -124,7 +124,7 @@ Use `expectLater` when you need to `await` a stream matcher before continuing.
 testWidgets("FilterChips reports toggles and renders selection", (tester) async {
   Category? toggled;
   await tester.pumpWidget(MaterialApp(
-    home: FilterChips(categories: const [books, music], selected: const {books}, onToggle: (c) => toggled = c),
+    home: FilterChips(categories: const IListConst([books, music]), selected: const ISetConst({books}), onToggle: (c) => toggled = c),
   ));
 
   expect(tester.widget<FilterChip>(find.widgetWithText(FilterChip, "Books")).selected, isTrue);

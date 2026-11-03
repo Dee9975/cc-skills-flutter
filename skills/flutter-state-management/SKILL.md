@@ -92,8 +92,7 @@ The view model holds no mutable fields other than its single `value`.
 ## Connectors and presentational widgets
 
 ```dart
-class CartPage extends ConsumerWidget {          // connector: reads state, wires intents
-  const CartPage({super.key});
+class const CartPage({super.key}) extends ConsumerWidget {   // connector: reads state, wires intents
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final items = ref.watch(cartProvider.select((s) => s.items));
@@ -103,7 +102,7 @@ class CartPage extends ConsumerWidget {          // connector: reads state, wire
   }
 }
 
-class CartList extends StatelessWidget { ... }   // presentational: values + callbacks only
+class const CartList({super.key, required final IList<Item> items, ...}) extends StatelessWidget { ... }   // presentational
 ```
 
 - Only connectors know about the state library. Presentational widgets get plain values and callbacks.

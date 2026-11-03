@@ -11,7 +11,7 @@ metadata:
 
 ## The rules
 
-1. **Every widget is immutable.** All fields are `final`, the constructor is `const` whenever possible, and collections passed in are treated as read-only (never call `add`/`remove`/`sort` on a list you received). `Widget` is already `@immutable`. Make the `must_be_immutable` lint an error (see `dart-lint`).
+1. **Every widget is immutable and uses a primary constructor**: `class const PriceRow({super.key, required final String label}) extends StatelessWidget { ... }`. Fields are declared `final` in the header, the constructor is `const`, `super.key` comes first, and collections passed in are treated as read-only (never call `add`/`remove`/`sort` on a list you received). `Widget` is already `@immutable`. Make the `must_be_immutable` lint an error (see `dart-lint`).
 2. **StatelessWidget by default.** State is lifted to the state layer (notifier, bloc, view model) and scoped as high as it's meaningful: app, feature, or route. Widgets get **values in** and **callbacks out** (`onChanged`, `onSelected`, `onSubmit`).
 3. **Deterministic `build`.** The same constructor arguments and inherited values always produce the same tree. `build` never reads `DateTime.now()`, `Random()`, mutable globals or singletons, `Platform.*`, or any I/O. Anything that varies is passed in as a value (current time, seeded random results, platform flags), usually from the state layer or an InheritedWidget.
 4. **StatefulWidget is only for framework-owned mutable objects** that need a lifecycle: `TextEditingController`, `AnimationController`, `ScrollController`, `PageController`, `TabController`, `FocusNode`. They live in a small leaf widget that **syncs from** lifted state in `didUpdateWidget` and **reports to** it through callbacks. The source of truth stays outside.
@@ -28,18 +28,12 @@ class _FilterChipsState extends State<FilterChips> {
 }
 
 // Good: immutable, controlled, deterministic
-class FilterChips extends StatelessWidget {
-  const FilterChips({
-    super.key,
-    required this.categories,
-    required this.selected,
-    required this.onToggle,
-  });
-
-  final List<Category> categories;
-  final Set<Category> selected;
-  final ValueChanged<Category> onToggle;
-
+class const FilterChips({
+  super.key,
+  required final IList<Category> categories,
+  required final ISet<Category> selected,
+  required final ValueChanged<Category> onToggle,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Wrap(
         spacing: spacingSm,
@@ -60,11 +54,11 @@ class FilterChips extends StatelessWidget {
 The controller is an implementation detail. The lifted value is the truth.
 
 ```dart
-class SearchField extends StatefulWidget {
-  const SearchField({super.key, required this.query, required this.onChanged});
-  final String query;                    // owned by the state layer
-  final ValueChanged<String> onChanged;  // intent goes back up
-
+class const SearchField({
+  super.key,
+  required final String query,                    // owned by the state layer
+  required final ValueChanged<String> onChanged,  // intent goes back up
+}) extends StatefulWidget {
   @override
   State<SearchField> createState() => _SearchFieldState();
 }
@@ -158,7 +152,7 @@ Don't keep the truth in `Form`/`GlobalKey<FormState>`/`validator:`, since those 
 ## Review checklist
 
 - [ ] No `setState` holding meaningful values; only controller leaves are stateful
-- [ ] Every widget field is `final`; constructors are `const`; received collections are never mutated
+- [ ] Widgets use primary constructors (`class const X({super.key, required final T field}) extends ...`); received collections are never mutated
 - [ ] `build` is deterministic: no `DateTime.now()`, `Random`, globals, or I/O
 - [ ] Presentational widgets take values and callbacks, not providers, blocs, or repositories
 - [ ] Form values and validation errors live in the state layer

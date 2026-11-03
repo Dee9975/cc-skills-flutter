@@ -71,7 +71,7 @@ final headers = {
 
 ## API design
 
-- Use `required` for non-nullable named parameters without a sensible default: `const Avatar({required this.url, this.size = 40});`
+- Use `required` for non-nullable named parameters without a sensible default: `class const Avatar({super.key, required final String url, final double size = 40}) extends StatelessWidget`
 - Don't make a parameter nullable just so it can have a default. Use a default value instead.
 - Return `T?` for "might not exist" lookups (`findById`). Throw, or return a Result, for "something went wrong" (see `dart-error-handling`).
 - Don't return `Future<List<T>?>` when an empty list means the same thing. Return `Future<List<T>>`.

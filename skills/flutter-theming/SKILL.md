@@ -96,12 +96,8 @@ The rules:
 ## Using it in widgets
 
 ```dart
-class PriceRow extends StatelessWidget {
-  const PriceRow({super.key, required this.label, required this.price, required this.isOnSale});
-  final String label;
-  final String price;
-  final bool isOnSale;
-
+class const PriceRow({super.key, required final String label, required final String price, final bool isOnSale = false})
+    extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const .symmetric(horizontal: spacingMd, vertical: spacingSm),

@@ -156,9 +156,7 @@ Repositories return `Future<Result<T>>` (see `dart-error-handling`). Providers c
 ## Consuming in widgets
 
 ```dart
-class ProductsPage extends ConsumerWidget {
-  const ProductsPage({super.key});
-
+class const ProductsPage({super.key}) extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(productListProvider, (_, next) {

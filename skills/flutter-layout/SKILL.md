@@ -51,10 +51,7 @@ Non-positioned children size themselves according to `fit`. `Positioned` childre
 ## Responsive and adaptive
 
 ```dart
-class AdaptiveScaffold extends StatelessWidget {
-  const AdaptiveScaffold({super.key, required this.body});
-  final Widget body;
-
+class const AdaptiveScaffold({super.key, required final Widget body}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;

@@ -104,7 +104,7 @@ class Temperature(final double celsius) {
 }
 ```
 
-- Use them for every freezed and json_serializable model (see `dart-json-serialization`), and for small value classes in general.
+- Use them for every freezed and json_serializable model (see `dart-json-serialization`), every widget (`class const Avatar({super.key, required final String url}) extends StatelessWidget`), and small value classes in general.
 - A `const` primary constructor can have an initializer list but no body block.
 - A header parameter without `final` (or `var`) is a plain parameter and declares no field. In this codebase, fields are always `final` and never `var`.
 
