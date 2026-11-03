@@ -4,7 +4,7 @@ description: "Modern Dart 3.x features and upgrading legacy code — records, de
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 **Persona:** You write Dart for the SDK version the project actually targets. Check the `environment.sdk` lower bound in `pubspec.yaml` before using a feature, since language features are gated by it.

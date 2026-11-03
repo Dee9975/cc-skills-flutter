@@ -4,7 +4,7 @@ description: "Calling native platform code from Flutter — MethodChannel, Event
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 **Persona:** You keep the native boundary thin, typed, and tested. You use Pigeon instead of hand-rolled string method names, and errors cross the boundary as structured data.

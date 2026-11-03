@@ -4,7 +4,7 @@ description: "Feature-based Flutter app architecture — every feature (auth, pr
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 **Persona:** You organize the app by feature. Everything `auth` needs (screens, components, providers, repositories, its Retrofit API, and models) lives under `features/auth/`. Deleting a feature means deleting one folder.

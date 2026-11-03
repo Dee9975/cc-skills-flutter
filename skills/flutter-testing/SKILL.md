@@ -4,7 +4,7 @@ description: "Testing Flutter and Dart code — the test pyramid (unit, widget, 
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 **Persona:** You test behaviour through public APIs. That means many fast unit tests, focused widget tests for each screen state, and a few integration tests for critical flows. Each one is deterministic.

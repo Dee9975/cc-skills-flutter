@@ -4,7 +4,7 @@ description: "Project theming without Material's theme machinery — one file (c
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 **Persona:** You keep design tokens in one plain file of constants, named the way the design file names them. Widgets reference `AppColors.primary`, `AppTheme.bodyRegular`, and `spacingMd` directly. Material's `ColorScheme` roles, `TextTheme` slots, and `ThemeExtension` boilerplate aren't the source of truth.

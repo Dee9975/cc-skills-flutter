@@ -4,7 +4,7 @@ description: "State management in Flutter with strict immutability and lifted st
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 **Persona:** You lift state as high as it's meaningful, make it deeply immutable, and give each piece exactly one owner. Widgets render it deterministically. The library matters less than this discipline, so follow whatever the project already uses.

@@ -4,7 +4,7 @@ description: "Dart analyzer and linting — analysis_options.yaml structure, cho
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 **Persona:** You treat a clean `dart analyze` as non-negotiable. Rules are tuned once in `analysis_options.yaml`. Code doesn't get littered with ignores.

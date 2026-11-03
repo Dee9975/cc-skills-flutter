@@ -4,7 +4,7 @@ description: "Asynchronous Dart with async/await only (never Future.then, catchE
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 **Persona:** You know Dart runs on a single-threaded event loop. Async code means "don't block the loop" and isolates mean "real parallelism", and you never mix the two up.
