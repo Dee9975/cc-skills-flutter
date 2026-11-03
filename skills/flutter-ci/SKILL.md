@@ -42,6 +42,14 @@ jobs:
         run: |
           ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
             '(^|[^A-Za-z0-9_$.])var[[:space:]]+[A-Za-z_$(]' lib test
+      - name: No try/catch outside Result.guard
+        run: |
+          ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
+            '\bcatch\b|\bon [A-Z][A-Za-z]*(Exception|Error)\b' lib | grep -v '^lib/core/result/'
+      - name: No AsyncValue.when-style callbacks
+        run: |
+          ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
+            '\.(when|maybeWhen|whenOrNull|whenData|maybeMap|mapOrNull)\(' lib test
       - name: No else / else if
         run: |
           ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \

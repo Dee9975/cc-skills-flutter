@@ -36,10 +36,10 @@ final class SearchSuccess extends SearchState {
   List<Object?> get props => [results];
 }
 final class SearchFailure extends SearchState {
-  const SearchFailure(this.message);
-  final String message;
+  const SearchFailure(this.failure);
+  final AppFailure failure;
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [failure];
 }
 ```
 
@@ -61,11 +61,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   Future<void> _onQuery(QueryChanged e, Emitter<SearchState> emit) async {
     if (e.query.isEmpty) return emit(const SearchIdle());
     emit(const SearchLoading());
-    try {
-      emit(SearchSuccess(await _repo.search(e.query)));
-    } on SearchException catch (err) {
-      emit(SearchFailure(err.message));
-    }
+    emit(switch (await _repo.search(e.query)) {   // repositories return Result (see dart-error-handling)
+      Ok(:final value) => SearchSuccess(value),
+      Err(:final failure) => SearchFailure(failure),
+    });
   }
 }
 ```
@@ -91,7 +90,7 @@ BlocBuilder<SearchBloc, SearchState>(
     SearchIdle() => const Hint(),
     SearchLoading() => const LinearProgressIndicator(),
     SearchSuccess(:final results) => ResultsList(results),
-    SearchFailure(:final message) => ErrorText(message),
+    SearchFailure(:final failure) => ErrorText(failureMessage(failure)),
   },
 );
 

@@ -56,8 +56,8 @@ State transitions are pure functions on immutable values (see `flutter-state-man
 class MockProductRepo extends Mock implements ProductRepository {}
 
 final repo = MockProductRepo();
-when(() => repo.fetchAll()).thenAnswer((_) async => [p1, p2]);
-when(() => repo.fetch(any())).thenThrow(const NotFound());
+when(() => repo.fetchAll()).thenAnswer((_) async => Ok([p1, p2]));
+when(() => repo.fetch(any())).thenAnswer((_) async => const Err(NotFound()));   // results, never thenThrow
 // ...
 verify(() => repo.fetchAll()).called(1);
 ```
@@ -65,6 +65,25 @@ verify(() => repo.fetchAll()).called(1);
 - Prefer hand-written **fakes** (`FakeProductRepo` with an in-memory list) for repositories you use in many tests. Use **mocks** to verify interactions or to stub one-off errors.
 - Call `registerFallbackValue(FakeX())` in `setUpAll` when you use `any()` with custom types.
 - Mock at your own boundaries (the repository interface). Never mock `Dio`, `http.Client`, or Flutter itself, when faking one layer up would do.
+
+## Testing Result values
+
+```dart
+test("login maps 401 to Unauthorized", () async {
+  final repo = AuthRepository(FakeAuthApi(loginError: dioError(401)), FakeTokenStore());
+
+  final result = await repo.login(email: "a@b.c", password: "wrong");
+
+  expect(result, isA<Err<User>>().having((r) => r.failure, "failure", isA<Unauthorized>()));
+});
+
+test("me returns the mapped user", () async {
+  final repo = AuthRepository(FakeAuthApi(me: userDto), FakeTokenStore());
+  expect(await repo.me(), Ok(user));   // Ok has value equality
+});
+```
+
+Assert on failure **types** with `isA`/`having`, not equality, because failures carry stack traces.
 
 ## Async and streams
 

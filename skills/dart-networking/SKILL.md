@@ -1,13 +1,13 @@
 ---
 name: dart-networking
-description: "HTTP networking in Dart and Flutter — dio with Retrofit-generated API clients (@RestApi, @GET/@POST, @Path/@Query/@Body, retrofit_generator) in each feature's api/ folder, a single configured Dio, base URLs and timeouts, interceptors for auth tokens, refresh-token flows with request queuing, retries with backoff, cancellation (CancelToken), mapping DioException/HTTP status codes to domain failures, pagination, file upload/download with progress, WebSockets, caching, offline handling, TLS and certificate pinning, and mocking HTTP in tests. Use when building an API client, adding auth headers, handling network errors, or reviewing data-layer code."
+description: "HTTP networking in Dart and Flutter — dio with Retrofit-generated API clients (@RestApi, @GET/@POST, @Path/@Query/@Body, retrofit_generator) in each feature's api/ folder, a single configured Dio, base URLs and timeouts, interceptors for auth tokens, refresh-token flows with request queuing, retries with backoff, cancellation (CancelToken), repositories returning Result via Result.guard, mapping DioException/HTTP status codes to AppFailure, pagination, file upload/download with progress, WebSockets, caching, offline handling, TLS and certificate pinning, and mocking HTTP in tests. Use when building an API client, adding auth headers, handling network errors, or reviewing data-layer code."
 license: MIT
 metadata:
   author: Matiss Kalnins
   version: "0.2.0"
 ---
 
-**Persona:** You build one well-configured client per backend. Every request has a timeout, every failure maps to a typed domain error, and no widget ever sees a status code.
+**Persona:** You build one well-configured client per backend. Every request has a timeout, every call returns a `Result` with a typed `AppFailure`, and no widget ever sees a status code or an exception.
 
 ## Stack
 
@@ -70,15 +70,20 @@ class AuthInterceptor extends QueuedInterceptor {   // queues requests while ref
     if (e.response?.statusCode != 401 || e.requestOptions.extra["retried"] == true) {
       return h.next(e);
     }
-    try {
-      await _tokens.refresh();   // must use a separate Dio without this interceptor
-      final retry = e.requestOptions..extra["retried"] = true;
-      retry.headers["Authorization"] = "Bearer ${await _tokens.access()}";
-      h.resolve(await _dio.fetch(retry));
-    } catch (_) {
-      await _tokens.clear();     // forces logout via auth state
-      h.next(e);
+    switch (await Result.guard(_refreshAndRetry(e.requestOptions))) {
+      case Ok(:final value):
+        h.resolve(value);
+      case Err():
+        await _tokens.clear();   // forces logout via auth state
+        h.next(e);
     }
+  }
+
+  Future<Response<dynamic>> _refreshAndRetry(RequestOptions original) async {
+    await _tokens.refresh();     // must use a separate Dio without this interceptor
+    final retry = original..extra["retried"] = true;
+    retry.headers["Authorization"] = "Bearer ${await _tokens.access()}";
+    return _dio.fetch(retry);
   }
 }
 ```
@@ -87,22 +92,22 @@ Store tokens in secure storage (`flutter_secure_storage`), not in `SharedPrefere
 
 ## Error mapping
 
-Do this in the repository or service, so the rest of the app sees domain failures (see `dart-error-handling`):
+`AppFailure.from` (in `core/result/`, see `dart-error-handling`) calls this for every `DioException` that `Result.guard` catches, so repositories never map errors by hand:
 
 ```dart
-AppFailure mapDioError(DioException e) => switch (e.type) {
+AppFailure mapDioError(DioException e, StackTrace st) => switch (e.type) {
   DioExceptionType.connectionTimeout ||
   DioExceptionType.receiveTimeout ||
-  DioExceptionType.sendTimeout => const TimeoutFailure(),
-  DioExceptionType.connectionError => const Offline(),
-  DioExceptionType.cancel => const Cancelled(),
+  DioExceptionType.sendTimeout => TimeoutFailure(st),
+  DioExceptionType.connectionError => Offline(st),
+  DioExceptionType.cancel => Cancelled(st),
   DioExceptionType.badResponse => switch (e.response?.statusCode) {
-      401 => const Unauthorized(),
-      404 => const NotFound(),
-      final code? when code >= 500 => const ServerFailure("Server error"),
-      _ => ServerFailure(_messageFrom(e.response?.data)),
+      401 => Unauthorized(st),
+      404 => NotFound(st),
+      final code? when code >= 500 => ServerFailure(code, "Server error", st),
+      final code => ServerFailure(code, _messageFrom(e.response?.data), st),
     },
-  DioExceptionType.badCertificate || DioExceptionType.unknown => const UnknownFailure(),
+  DioExceptionType.badCertificate || DioExceptionType.unknown => UnknownFailure(e, st),
 };   // exhaustive over the enum: no `_`, so a new dio type is a compile error
 ```
 
@@ -149,7 +154,7 @@ abstract class ProductsApi {
 ```
 
 - Run `dart run build_runner build -d` to generate `products_api.g.dart`. Never edit generated files.
-- The interface holds only endpoint declarations. Error mapping, caching, and DTO → domain mapping happen in the feature's repository:
+- The interface holds only endpoint declarations. The feature's repository wraps every call in `Result.guard` (see `dart-error-handling`) and maps DTOs to domain models:
 
 ```dart
 // features/products/repositories/products_repository.dart
@@ -157,14 +162,12 @@ final class ProductsRepository {
   const ProductsRepository(this._api);
   final ProductsApi _api;
 
-  Future<List<Product>> page(int page, {CancelToken? cancel}) async {
-    try {
-      final dtos = await _api.list(page: page, cancelToken: cancel);
-      return List.unmodifiable(dtos.map((d) => d.toDomain()));
-    } on DioException catch (e, st) {
-      Error.throwWithStackTrace(mapDioError(e), st);
-    }
-  }
+  Future<Result<List<Product>>> page(int page, {CancelToken? cancel}) =>
+      Result.guard(_api.list(page: page, cancelToken: cancel))
+          .map((dtos) => List.unmodifiable(dtos.map((d) => d.toDomain())));
+
+  Future<Result<Product>> create(CreateProductDto body) =>
+      Result.guard(_api.create(body)).map((dto) => dto.toDomain());
 }
 ```
 

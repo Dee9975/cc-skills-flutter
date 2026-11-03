@@ -27,7 +27,7 @@ final (user, posts) = await (api.user(id), api.posts(id)).wait;
 final results = await Future.wait(ids.map(api.user));
 ```
 
-- Add timeouts at I/O boundaries: `await fetch().timeout(const Duration(seconds: 10));` and handle the `TimeoutException`.
+- Add timeouts at I/O boundaries: `fetch().timeout(const Duration(seconds: 10))` inside `Result.guard`, which maps the `TimeoutException` to `TimeoutFailure`.
 - Futures can't be cancelled. To make work cancellable, pass a token (e.g. dio's `CancelToken`), check a flag between steps, or use `CancelableOperation` from `package:async`.
 
 ## Async gaps in Flutter
@@ -71,7 +71,8 @@ Use `Completer<T>` only to bridge callback APIs into Futures. Complete it exactl
 
 ## Errors
 
-- `try/catch` around `await` catches async errors. A Future that nobody awaits reports its error to the zone as unhandled.
+- Wrap fallible futures in `Result.guard(future)` (see `dart-error-handling`) instead of `try`/`catch` around `await`. A Future that nobody awaits reports its error to the zone as unhandled.
+- Timeouts: `Result.guard(fetch().timeout(const Duration(seconds: 10)))` yields `Err(TimeoutFailure())`.
 - Stream errors go to `onError` in `listen`, or are thrown inside `await for`. Decide whether an error should cancel the subscription (`cancelOnError`).
 - See `dart-error-handling` for global handlers (`PlatformDispatcher.instance.onError`).
 

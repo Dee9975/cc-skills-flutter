@@ -89,9 +89,8 @@ class AppDatabase extends _$AppDatabase {
 ```dart
 Stream<List<Product>> watchProducts() => _db.watchProducts();   // UI reads from DB only
 
-Future<void> refresh() async {
-  final remote = await _api.fetchProducts();
-  await _db.replaceProducts(remote.map((d) => d.toEntity()));   // DB stream emits
+Future<Result<void>> refresh() => Result.guard(_api.fetchProducts())
+    .andThen((remote) => Result.guard(_db.replaceProducts(remote.map((d) => d.toEntity()))));   // DB stream emits
 }
 ```
 

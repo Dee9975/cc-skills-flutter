@@ -109,6 +109,7 @@ int get count => _items.length;
 | Conditions on two or more values | `switch` on a record: `switch ((a, b)) { (true, false) => ... }` |
 | `cond ? a : b` on null checks | `x ?? fallback`, or `switch (x) { null => ..., final v => ... }` |
 | Nested ternaries | a `switch` expression |
+| `asyncValue.when(...)`, `.maybeWhen`, `.map` callbacks on sealed types | a `switch` over the subtypes (`AsyncData`, `AsyncError`, `AsyncLoading`) |
 | Ranges and thresholds | relational patterns: `switch (n) { < 0 => ..., 0 => ..., _ => ... }` |
 
 ```dart

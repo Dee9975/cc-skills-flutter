@@ -1,6 +1,6 @@
 ---
 name: flutter-riverpod
-description: "Riverpod 3 for Flutter and Dart — ProviderScope, code generation with @riverpod and riverpod_generator, functional vs class-based providers, Notifier and AsyncNotifier, AsyncValue (when/switch patterns, loading/error/data), ref.watch vs ref.read vs ref.listen, select, family arguments, autoDispose and keepAlive, ref.mounted after async gaps, invalidate/refresh, automatic retry, overrides for testing with ProviderContainer, riverpod_lint. Use when the project imports flutter_riverpod, hooks_riverpod, or riverpod, or when writing, reviewing, or testing providers."
+description: "Riverpod 3 for Flutter and Dart — ProviderScope, code generation with @riverpod and riverpod_generator, functional vs class-based providers, Notifier and AsyncNotifier, AsyncValue consumed only with switch expressions and statements (never .when/.maybeWhen/.whenData/.map), converting repository Result values into AsyncValue (valueOrThrow in build, toAsyncValue in mutations), ref.watch vs ref.read vs ref.listen, select, family arguments, autoDispose and keepAlive, ref.mounted after async gaps, invalidate/refresh, automatic retry, overrides for testing with ProviderContainer, riverpod_lint. Use when the project imports flutter_riverpod, hooks_riverpod, or riverpod, or when writing, reviewing, or testing providers."
 license: MIT
 metadata:
   author: Matiss Kalnins
@@ -54,12 +54,18 @@ class Cart extends _$Cart {
 @riverpod
 class ProductList extends _$ProductList {
   @override
-  Future<List<Product>> build() => ref.watch(productRepositoryProvider).fetchAll();
+  Future<List<Product>> build() async =>
+      (await ref.watch(productRepositoryProvider).fetchAll()).valueOrThrow();   // Result → AsyncValue
 
-  Future<void> addProduct(Product p) async {
-    await ref.read(productRepositoryProvider).create(p);
+  Future<void> addProduct(CreateProductDto p) async {
+    final result = await ref.read(productRepositoryProvider).create(p);
     if (!ref.mounted) return;
-    ref.invalidateSelf();                // refetch; or update state optimistically
+    switch (result) {
+      case Ok():
+        ref.invalidateSelf();            // refetch; or update state optimistically
+      case Err(:final failure):
+        ref.read(productListErrorsProvider.notifier).report(failure);   // surface without losing the list
+    }
   }
 }
 ```
@@ -74,6 +80,15 @@ class ProductList extends _$ProductList {
 - A Notifier has no mutable fields other than `state`. Dependencies are read through `ref`, and anything else that changes over time is part of `state`.
 - Lift UI state into notifiers too (selected tab, filters, expanded items, form drafts), scoped to the route with autoDispose. Don't keep it in a `ConsumerStatefulWidget`.
 - Only connector widgets (`ConsumerWidget`, `Consumer`) touch `ref`. Pass values and notifier methods down as plain props and callbacks to presentational `StatelessWidget`s.
+
+## Results into AsyncValue
+
+Repositories return `Future<Result<T>>` (see `dart-error-handling`). Providers convert results so that widgets see a plain `AsyncValue<T>`, never `AsyncValue<Result<T>>`:
+
+- **In `build()`** (and `FutureProvider` bodies): `return (await repo.load()).valueOrThrow();`. An `Err` becomes `AsyncError(failure)`. This is the only place app code throws.
+- **In mutation methods**: `state = (await repo.save(x)).toAsyncValue();`, after checking `ref.mounted`. When a failed mutation shouldn't replace loaded data, `switch` on the result and store the failure somewhere else (a dedicated field in the state, or a separate provider).
+- **Never use `AsyncValue.guard`.** `Result.guard` in the repository already captured the failure.
+- Widgets match on typed failures: `AsyncError(error: Offline()) => const OfflineBanner()`.
 
 ## watch / read / listen
 
@@ -107,14 +122,57 @@ class ProductsPage extends ConsumerWidget {
 }
 ```
 
+- **Always `switch` on `AsyncValue`; never use `.when`, `.maybeWhen`, `.whenOrNull`, `.whenData`, `.map`, `.maybeMap`, or `.mapOrNull`.** `AsyncValue` is sealed, so a `switch` expression over `AsyncData` / `AsyncError` / `AsyncLoading` is exhaustive. It can match typed failures (`AsyncError(error: Offline())`) and use `when` guards, and it reads like every other branch in the codebase:
+
+```dart
+// Bad
+ref.watch(productListProvider).when(
+  data: (products) => ProductGrid(products: products),
+  error: (e, _) => ErrorView(message: failureMessage(e)),
+  loading: () => const Spinner(),
+);
+
+// Good
+switch (ref.watch(productListProvider)) {
+  AsyncData(:final value) => ProductGrid(products: value),
+  AsyncError(:final error) => ErrorView(message: failureMessage(error)),
+  AsyncLoading() => const Spinner(),
+}
+
+// Side effects: if-case or a switch statement, not whenOrNull / maybeWhen
+ref.listen(checkoutProvider, (_, next) {
+  switch (next) {
+    case AsyncData(value: OrderPlaced(:final orderId)):
+      context.go("/orders/$orderId");
+    case AsyncError(:final error):
+      showFailureSnackBar(context, error);
+    case AsyncData() || AsyncLoading():
+      break;
+  }
+});
+```
+
+- To transform an `AsyncValue` (instead of `.whenData`), derive a new provider that `switch`es on the source, or `select` the slice you need: `ref.watch(cartProvider.select((cart) => cart.value?.items.length ?? 0))`.
 - Use `ConsumerStatefulWidget` only for controller leaves (`TextEditingController`, `AnimationController`) that mirror provider state. Use `Consumer` to scope rebuilds to a subtree.
 - When refreshing, `AsyncValue` keeps the previous data while loading (`isRefreshing`, `value`), so you can show stale data with an indicator instead of a blank spinner. Put the `AsyncData` case first, as in the example, to get this.
-- Riverpod 3 retries failed providers automatically with backoff. Configure or disable that via `ProviderScope(retry: ...)` or per provider.
+- Riverpod 3 retries failed providers automatically with backoff. Retry only transient failures:
+
+```dart
+ProviderScope(
+  retry: (retryCount, error) => switch (error) {
+    Offline() || TimeoutFailure() when retryCount < 3 => Duration(seconds: 1 << retryCount),
+    _ => null,                             // Unauthorized, NotFound, ParseFailure, ...: don't retry
+  },
+  child: const App(),
+);
+```
+
+Check the `retry` callback signature against the installed Riverpod version.
 
 ## Mutations and async gaps
 
 - After any `await` in a notifier, check `ref.mounted` before touching `state`.
-- For a mutation that should show its own progress, set `state = const AsyncLoading()` (or keep the previous value), then use `state = await AsyncValue.guard(() => ...)`.
+- For a mutation that should show its own progress, set `state = const AsyncLoading()`, then `state = (await repo.save(x)).toAsyncValue();` after checking `ref.mounted`.
 
 ## Testing
 
@@ -142,4 +200,5 @@ testWidgets("shows products", (tester) async {
 - `ref.read` in `build` (it won't update), or `ref.watch` in callbacks.
 - Passing `WidgetRef` into repositories or services. Pass the values they need, or make them providers.
 - Global mutable singletons alongside Riverpod. Make them providers so they can be overridden in tests.
+- `.when` / `.maybeWhen` / `.whenOrNull` / `.whenData` / `.map` / `.maybeMap` / `.mapOrNull` on `AsyncValue`. Use `switch`.
 - Using the legacy `StateProvider`/`StateNotifierProvider`/`ChangeNotifierProvider` in new code (moved to `package:flutter_riverpod/legacy.dart` in 3.0).

@@ -18,7 +18,11 @@ lib/
   core/                            # infrastructure shared by every feature (no feature logic)
     api/
       dio_provider.dart            # the single configured Dio + interceptors
-      api_failure.dart             # AppFailure + mapDioError
+      dio_failure.dart             # mapDioError
+    result/
+      result.dart                  # sealed Result<T>: Ok / Err, Result.guard
+      app_failure.dart             # sealed AppFailure + AppFailure.from
+      result_riverpod.dart         # toAsyncValue / valueOrThrow
     router/router.dart             # composes each feature's routes
     theme/app_theme.dart
     env/env.dart                   # String.fromEnvironment values
@@ -70,7 +74,7 @@ A feature only creates the folders it needs. A settings feature with no backend 
 | `screens/` | Route-level **connector** widgets. They read providers and map state to component props. One screen per route. | own `providers/`, `components/`, `models/`; `core/`; other features' barrels |
 | `components/` | **Presentational** widgets: immutable, deterministic, values and callbacks only (see `flutter-widgets`) | own `components/`, `models/`; `core/components/`, `core/theme/` |
 | `providers/` | Riverpod providers: DI wiring for the api and repositories, and the Notifiers that own the feature's state | own `repositories/`, `models/`; `core/`; other features' barrels |
-| `repositories/` | Data access for the feature. Calls the api, maps DTOs to domain models and `DioException` to `AppFailure`, caches | own `api/`, `models/`; `core/api/` |
+| `repositories/` | Data access for the feature. Wraps every api call in `Result.guard`, maps DTOs to domain models, caches. Returns `Future<Result<T>>` | own `api/`, `models/`; `core/api/`, `core/result/` |
 | `api/` | Retrofit `@RestApi` interfaces and their generated `.g.dart` files. Nothing hand-written beyond the interface. | own `models/` |
 | `models/` | Immutable freezed/json_serializable DTOs (`*_dto.dart`) and domain models | own `models/` |
 
@@ -84,7 +88,7 @@ screens ─▶ providers ─▶ repositories ─▶ api
 
 - Components never import providers, repositories, or api. If a part of a screen needs its own narrow subscription for rebuild performance, write it as a small connector widget in `screens/` (or private to the screen file), not in `components/`.
 - Screens never import repositories or api directly. They go through providers.
-- Only repositories see DTOs and `DioException`. Everything above them sees domain models and `AppFailure`.
+- Only repositories see DTOs, and nothing above `api/` ever sees an exception. Repositories return `Result<T>`, providers turn results into `AsyncValue<T>`, and screens match on domain models and `AppFailure`.
 
 ## Cross-feature rules
 
@@ -161,15 +165,14 @@ final class AuthRepository {
   final AuthApi _api;
   final TokenStore _tokens;
 
-  Future<User> login({required String email, required String password}) async {
-    try {
-      final tokens = await _api.login(LoginRequestDto(email: email, password: password));
-      await _tokens.save(access: tokens.accessToken, refresh: tokens.refreshToken);
-      return (await _api.me()).toDomain();
-    } on DioException catch (e, st) {
-      Error.throwWithStackTrace(mapDioError(e), st);
-    }
+  Future<Result<User>> login({required String email, required String password}) {
+    final request = LoginRequestDto(email: email, password: password);
+    return Result.guard(_api.login(request))
+        .andThen((t) => Result.guard(_tokens.save(access: t.accessToken, refresh: t.refreshToken)))
+        .andThen((_) => me());
   }
+
+  Future<Result<User>> me() => Result.guard(_api.me()).map((dto) => dto.toDomain());
 }
 
 // screens/login_screen.dart: the connector
@@ -236,6 +239,6 @@ Keep it short: initialize only what the first frame needs.
 - [ ] New code lives under the feature that owns it; nothing feature-specific in `core/`
 - [ ] Components import no providers, repositories, or api
 - [ ] Screens don't import repositories or api
-- [ ] DTOs and `DioException` never leave `repositories/`
+- [ ] DTOs never leave `repositories/`; repositories return `Result<T>`, never throw
 - [ ] Cross-feature imports go through the feature barrel only
 - [ ] `test/` mirrors the feature folders

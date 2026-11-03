@@ -44,7 +44,8 @@ linter:
     avoid_print: true
     cancel_subscriptions: true
     close_sinks: true
-    discarded_futures: true
+    discarded_futures: true              # an ignored Future<Result> is an ignored failure
+    only_throw_errors: true
     exhaustive_cases: true               # enum-like classes must be switched exhaustively
     no_default_cases: true               # no default/_ on enum switches: new values become compile errors
     prefer_const_constructors: true
@@ -82,6 +83,28 @@ The project rule is: never use `var`. Use `final`/`const`, or an explicit type w
 ```
 
 Agents writing code in this style must never emit `var`, even in tests, examples, or throwaway snippets.
+
+### Enforcing Result over exceptions
+
+The project rule is: failures travel as `Result<T>`, and `Result.guard` in `lib/core/result/` is the only `try`/`catch` (see `dart-error-handling`). `unawaited_futures` and `discarded_futures` stop a `Future<Result>` from being dropped. Add a CI check that rejects `catch` anywhere else:
+
+```bash
+# fails on try/catch outside lib/core/result/ (generated files excluded)
+! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
+    '\bcatch\b|\bon [A-Z][A-Za-z]*(Exception|Error)\b' lib | grep -v '^lib/core/result/'
+```
+
+### Enforcing switch over AsyncValue.when
+
+The project rule is: `AsyncValue` is consumed with `switch` only (see `flutter-riverpod`). No lint covers this, so add a CI check for the callback-style APIs:
+
+```bash
+# fails on AsyncValue.when-style callbacks (generated files excluded)
+! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
+    '\.(when|maybeWhen|whenOrNull|whenData|maybeMap|mapOrNull)\(' lib test
+```
+
+`AsyncValue.map(...)` can't be told apart from `Iterable.map(...)` by grep. Catch it in review.
 
 ### Enforcing double quotes
 

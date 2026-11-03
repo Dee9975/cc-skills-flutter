@@ -33,6 +33,7 @@ abstract class CartState with _$CartState {
     @Default(<Item>[]) List<Item> items,   // freezed makes collections unmodifiable
     @Default(<String>{}) Set<String> expandedIds,
     String? couponCode,
+    AppFailure? syncFailure,               // last failed save, shown by the UI
   }) = _CartState;
 
   int get total => items.fold(0, (sum, i) => sum + i.price);   // derived, not stored
@@ -83,7 +84,10 @@ class CartViewModel extends ValueNotifier<CartState> {
 
   Future<void> add(Item item) async {
     value = value.add(item);                 // replace, never mutate
-    await _repo.save(value.items);
+    value = switch (await _repo.save(value.items)) {   // repositories return Result
+      Ok() => value.copyWith(syncFailure: null),
+      Err(:final failure) => value.copyWith(syncFailure: failure),
+    };
   }
 }
 ```

@@ -17,9 +17,10 @@ metadata:
 3. **Deterministic UI.** `build` is a pure function of props and inherited values. No `DateTime.now()`, `Random`, globals, or I/O. Presentational widgets take values and callbacks. Only connector widgets touch the state library.
 
 4. **No `var`.** Declarations are `final` or `const`. A variable that really has to be reassigned gets an explicit type (`int count = 0;`), never `var`. This applies in every file, test, and snippet.
-5. **Pattern matching, not if/else.** No `else` or `else if`. Branch with `switch` expressions/statements (on records for multiple conditions), `if (x case pattern)`, or early-return guard clauses. Switches over sealed classes and enums are exhaustive, with no `_`.
+5. **Pattern matching, not if/else.** No `else` or `else if`. Branch with `switch` expressions/statements (on records for multiple conditions), `if (x case pattern)`, or early-return guard clauses. Switches over sealed classes and enums are exhaustive, with no `_`. This includes Riverpod's `AsyncValue`: never `.when`/`.maybeWhen`/`.whenData`/`.map`, always `switch`.
 6. **Double quotes.** String literals always use `"…"`, never `'…'` (lint: `prefer_double_quotes`).
 7. **Feature-based architecture.** Each feature in `lib/features/<feature>/` owns its `screens/`, `components/`, `providers/`, `repositories/`, `api/` (Retrofit), and `models/`. Other features see it only through its barrel file (see `flutter-project-layout`).
+8. **Results, not exceptions.** Everything fallible returns `Result<T>` (`Ok`/`Err` with a sealed `AppFailure`), built with `Result.guard(future)`, the only `try`/`catch` in the app. Riverpod providers turn results into plain `AsyncValue<T>` (see `dart-error-handling`).
 
 If any skill's guidance seems to conflict with these, these win. For example, never fix a performance problem by moving state back into a `StatefulWidget`. Narrow the subscription instead.
 
@@ -43,7 +44,7 @@ If any skill's guidance seems to conflict with these, these win. For example, ne
 | Model JSON, freezed, codegen | `dart-json-serialization` | `dart-modernize` (sealed/records) |
 | Persist data locally / securely | `flutter-local-storage` | `dart-async`, `dart-error-handling` |
 | Futures, streams, isolates | `dart-async` | `dart-error-handling` |
-| Exceptions, Result types, crash reporting | `dart-error-handling` | `dart-async` |
+| Failures, Result type, crash reporting | `dart-error-handling` | `dart-async`, `flutter-riverpod` |
 | Null-safety errors, `late`, `!` | `dart-null-safety` | `dart-code-style` |
 | Style, naming, formatting | `dart-code-style` | `dart-lint` |
 | Records, patterns, sealed classes, upgrade SDK | `dart-modernize` | `dart-lint` |

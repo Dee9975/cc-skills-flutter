@@ -78,22 +78,15 @@ let controller = window?.rootViewController as! FlutterViewController
 BatteryApiSetup.setUp(binaryMessenger: controller.binaryMessenger, api: BatteryApiImpl())
 ```
 
-Dart side: `final info = await BatteryApi().getBatteryInfo();`. Wrap it in a repository or service so the app depends on an interface, not on the generated class. Pigeon's generated data classes are mutable, so map them to immutable domain models at the service boundary and never let them reach state or widgets.
+Dart side: `final info = await Result.guard(BatteryApi().getBatteryInfo());`. Wrap it in a repository or service so the app depends on an interface, not on the generated class. Pigeon's generated data classes are mutable, so map them to immutable domain models at the service boundary and never let them reach state or widgets.
 
 ## Raw MethodChannel (when Pigeon is overkill)
 
 ```dart
 const _channel = MethodChannel("com.example.app/clipboard");
 
-Future<String?> readRich() async {
-  try {
-    return await _channel.invokeMethod<String>("readRich");
-  } on PlatformException catch (e) {
-    throw ClipboardFailure(e.code, e.message);
-  } on MissingPluginException {
-    return null;               // not implemented on this platform
-  }
-}
+// PlatformException → PlatformFailure, MissingPluginException → UnknownFailure (via AppFailure.from)
+Future<Result<String?>> readRich() => Result.guard(_channel.invokeMethod<String>("readRich"));
 ```
 
 Use reverse-domain channel names. On the native side, return `result.error(code, message, details)` for failures, never just crash.
@@ -144,4 +137,4 @@ For Pigeon APIs, depend on an interface and inject a fake in Dart tests. Test th
 ## Errors
 
 - **`MissingPluginException`**: the channel isn't registered on this platform. Common causes are a missing hot restart after adding a plugin (native code needs a full rebuild), a background isolate without plugin registration (`BackgroundIsolateBinaryMessenger.ensureInitialized(token)`), or an unsupported platform.
-- **`PlatformException`**: the native side reported an error. Map `code` to domain failures (see `dart-error-handling`).
+- **`PlatformException`**: the native side reported an error. `Result.guard` turns it into `PlatformFailure(code, message)`. Add feature-specific failures when callers need to tell codes apart (see `dart-error-handling`).

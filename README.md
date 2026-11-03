@@ -41,7 +41,7 @@ To make a project always load the right skills, run `/flutter-how-to configure` 
 | `dart-code-style` | Effective Dart naming, formatting, idioms, imports, doc comments |
 | `dart-null-safety` | Promotion, `!`, `late`, null-aware operators and elements |
 | `dart-async` | Futures, streams, async gaps in Flutter, isolates |
-| `dart-error-handling` | Exceptions vs errors, Result types, global handlers, crash reporting |
+| `dart-error-handling` | Sealed `Result` type with `Result.guard`, typed `AppFailure`s, Riverpod `AsyncValue` integration, global handlers |
 | `dart-modernize` | Records, patterns, sealed and modifier classes, extension types, SDK and API migrations |
 
 ### Flutter UI & architecture
