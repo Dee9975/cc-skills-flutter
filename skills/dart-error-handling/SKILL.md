@@ -74,7 +74,7 @@ The failure case is called `Err` rather than `Error`, because `Error` is a `dart
 
 ```dart
 sealed class AppFailure implements Exception {   // Exception only so valueOrThrow can hand it to Riverpod
-  const AppFailure([this.stackTrace = StackTrace.empty]);
+  const AppFailure([this.stackTrace = .empty]);
   final StackTrace stackTrace;
 
   /// Maps anything thrown by third-party code to a typed failure.

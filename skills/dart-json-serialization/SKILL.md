@@ -61,17 +61,17 @@ They have value equality, serialize with json_serializable without extra convert
 ## json_serializable options
 
 ```dart
-@JsonEnum(fieldRename: FieldRename.snake)
+@JsonEnum(fieldRename: .snake)
 enum ProductStatus { active, archived, unknown }
 
 @freezed
-@JsonSerializable(fieldRename: FieldRename.snake, explicitToJson: true)
+@JsonSerializable(fieldRename: .snake, explicitToJson: true)
 class const ProductDto({
   required final String id,
   required final int priceCents,                                   // ← "price_cents"
   final IList<VariantDto> variants = const IListConst([]),
-  @JsonKey(unknownEnumValue: ProductStatus.unknown)
-  final ProductStatus status = ProductStatus.unknown,
+  @JsonKey(unknownEnumValue: ProductStatus.unknown)   // Object-typed parameter: no shorthand possible
+  final ProductStatus status = .unknown,
 }) with _$ProductDto {
   factory fromJson(Map<String, dynamic> json) => _$ProductDtoFromJson(json);
 

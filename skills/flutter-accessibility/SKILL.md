@@ -45,7 +45,7 @@ Interactive elements need at least **48×48 dp** on Android and **44×44 pt** on
 ## Text scaling
 
 - Never set a fixed `height` on containers that hold text. Let them grow.
-- Test at large scales: `MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(2.0)), ...)`, or use the device's accessibility settings.
+- Test at large scales: `MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: .linear(2.0)), ...)`, or use the device's accessibility settings.
 - Don't block scaling globally. If one dense element really must be limited, clamp it there: `MediaQuery.withClampedTextScaling(maxScaleFactor: 1.5, child: ...)`.
 - Make rows wrap or switch to a Column when text gets large (`Wrap`, `LayoutBuilder`, `OverflowBar`).
 

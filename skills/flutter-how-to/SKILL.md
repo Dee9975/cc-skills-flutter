@@ -23,6 +23,7 @@ metadata:
 8. **Results, not exceptions.** Everything fallible returns `Result<T>` (`Ok`/`Err` with a sealed `AppFailure`), built with `Result.guard(future)`, the only `try`/`catch` in the app. Riverpod providers turn results into plain `AsyncValue<T>` (see `dart-error-handling`).
 9. **async/await only.** Never `Future.then`, `.catchError`, `.whenComplete`, or `.onError`. Await every step, and handle failures with `Result.guard` + `switch`.
 10. **Primary-constructor models.** Every freezed and json_serializable class uses a Dart 3.13 primary constructor (`class const Person({required final String name}) with _$Person`) with `IList`/`ISet`/`IMap` collections and an explicit `toJson` (see `dart-json-serialization`).
+11. **Dot shorthands.** Wherever the expected type is known, write enum values, static members, and named constructors with `.`: `mainAxisAlignment: .center`, `padding: const .all(8)`, `case .active:`, `status == .archived` (see `dart-code-style`).
 
 If any skill's guidance seems to conflict with these, these win. For example, never fix a performance problem by moving state back into a `StatefulWidget`. Narrow the subscription instead.
 

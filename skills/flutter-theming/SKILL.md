@@ -16,9 +16,9 @@ metadata:
 abstract final class AppTheme {
   static const _seed = Color(0xFF3D5AFE);
 
-  static ThemeData light() => _base(ColorScheme.fromSeed(seedColor: _seed));
+  static ThemeData light() => _base(.fromSeed(seedColor: _seed));
   static ThemeData dark() =>
-      _base(ColorScheme.fromSeed(seedColor: _seed, brightness: Brightness.dark));
+      _base(.fromSeed(seedColor: _seed, brightness: .dark));
 
   static ThemeData _base(ColorScheme scheme) {
     final text = Typography.material2021(platform: defaultTargetPlatform).black; // or GoogleFonts.interTextTheme()
@@ -26,13 +26,13 @@ abstract final class AppTheme {
       colorScheme: scheme,
       textTheme: text.apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+        style: FilledButton.styleFrom(minimumSize: const .fromHeight(48)),
       ),
       inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
       extensions: [
         switch (scheme.brightness) {
-          Brightness.light => AppColors.light,
-          Brightness.dark => AppColors.dark,
+          .light => AppColors.light,     // AppColors stays longhand: the list expects ThemeExtension
+          .dark => AppColors.dark,
         },
       ],
     );
@@ -42,7 +42,7 @@ abstract final class AppTheme {
 MaterialApp.router(
   theme: AppTheme.light(),
   darkTheme: AppTheme.dark(),
-  themeMode: ThemeMode.system,   // or from user settings
+  themeMode: .system,   // or from user settings
   routerConfig: router,
 );
 ```

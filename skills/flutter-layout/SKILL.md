@@ -18,9 +18,9 @@ A widget can only pick a size within the constraints its parent gives it. Most l
 ## Row / Column
 
 - Children get unbounded constraints on the main axis. A `Text` that's too long overflows ("A RenderFlex overflowed by N pixels").
-- Fix it with `Expanded` (fills the remaining space) or `Flexible` (may shrink, as large as its content), and for text also `overflow: TextOverflow.ellipsis` / `maxLines`.
+- Fix it with `Expanded` (fills the remaining space) or `Flexible` (may shrink, as large as its content), and for text also `overflow: .ellipsis` / `maxLines`.
 - Use `spacing:` (Flutter 3.27+) instead of interleaving `SizedBox`es: `Column(spacing: 12, children: [...])`.
-- `mainAxisSize: MainAxisSize.min` makes a Column shrink-wrap its children.
+- `mainAxisSize: .min` makes a Column shrink-wrap its children.
 - `Spacer()` is `Expanded(child: SizedBox.shrink())`. Use it to push items apart.
 
 ## Scrolling

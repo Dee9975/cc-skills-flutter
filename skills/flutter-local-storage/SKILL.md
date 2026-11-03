@@ -49,7 +49,7 @@ final token = await storage.read(key: "refresh_token");
 ```
 
 - On iOS, Keychain items **survive app uninstall**. On first launch, clear stale credentials (check a flag in `shared_preferences`).
-- Choose an iOS accessibility option (`IOSOptions(accessibility: KeychainAccessibility.first_unlock)`) if you read tokens during background work.
+- Choose an iOS accessibility option (`IOSOptions(accessibility: .first_unlock)`) if you read tokens during background work.
 - Keep secrets out of logs, and out of `--dart-define`.
 
 ## drift (SQLite)

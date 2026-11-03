@@ -96,18 +96,18 @@ Store tokens in secure storage (`flutter_secure_storage`), not in `SharedPrefere
 
 ```dart
 AppFailure mapDioError(DioException e, StackTrace st) => switch (e.type) {
-  DioExceptionType.connectionTimeout ||
-  DioExceptionType.receiveTimeout ||
-  DioExceptionType.sendTimeout => TimeoutFailure(st),
-  DioExceptionType.connectionError => Offline(st),
-  DioExceptionType.cancel => Cancelled(st),
-  DioExceptionType.badResponse => switch (e.response?.statusCode) {
+  .connectionTimeout ||
+  .receiveTimeout ||
+  .sendTimeout => TimeoutFailure(st),
+  .connectionError => Offline(st),
+  .cancel => Cancelled(st),
+  .badResponse => switch (e.response?.statusCode) {
       401 => Unauthorized(st),
       404 => NotFound(st),
       final code? when code >= 500 => ServerFailure(code, "Server error", st),
       final code => ServerFailure(code, _messageFrom(e.response?.data), st),
     },
-  DioExceptionType.badCertificate || DioExceptionType.unknown => UnknownFailure(e, st),
+  .badCertificate || .unknown => UnknownFailure(e, st),
 };   // exhaustive over the enum: no `_`, so a new dio type is a compile error
 ```
 

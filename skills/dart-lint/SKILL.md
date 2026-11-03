@@ -118,6 +118,18 @@ The project rule is: `AsyncValue` is consumed with `switch` only (see `flutter-r
 
 `AsyncValue.map(...)` can't be told apart from `Iterable.map(...)` by grep. Catch it in review.
 
+### Enforcing dot shorthands
+
+The project rule is: use `.` shorthands for enum values, static members, and named constructors wherever the type is known (see `dart-code-style`). No analyzer lint exists for this (checked against Dart 3.13), so add a CI check for the most common Flutter longhands in argument, case, and `==` positions:
+
+```bash
+# fails on longhand Flutter enums/constructors where a dot shorthand works
+! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
+    '(:|==|!=|case|=>)[[:space:]]*(const[[:space:]]+)?(MainAxisAlignment|CrossAxisAlignment|MainAxisSize|TextAlign|TextOverflow|FontWeight|BoxFit|Clip|Axis|Brightness|ThemeMode|EdgeInsets|BorderRadius|Alignment)\.' lib test
+```
+
+Your own enums can't be listed generically. Catch those in review. The check can't see types, so a rare map literal with a `dynamic` value (`{"align": Alignment.center}`) needs to be restructured.
+
 ### Enforcing double quotes
 
 The project rule is: string literals always use double quotes (`"hello"`, `import "package:x/x.dart";`, `part "user.g.dart";`), never single quotes. `prefer_double_quotes` as an **error** enforces it, and `dart fix --apply` converts existing code in one pass.

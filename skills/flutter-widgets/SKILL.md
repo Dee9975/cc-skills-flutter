@@ -78,7 +78,7 @@ class _SearchFieldState extends State<SearchField> {
     if (widget.query == _controller.text) return;   // guard clause, no else
     _controller.value = TextEditingValue(
       text: widget.query,
-      selection: TextSelection.collapsed(offset: widget.query.length),
+      selection: .collapsed(offset: widget.query.length),
     );
   }
 

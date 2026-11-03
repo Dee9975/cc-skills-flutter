@@ -1,6 +1,6 @@
 ---
 name: dart-code-style
-description: "Dart code style and naming conventions from Effective Dart — dart format (tall style), lowerCamelCase/UpperCamelCase/snake_case rules, file and library naming, imports ordering, double-quoted strings only, no var (final, const, or an explicit type for mutable variables), type annotations, doc comments (///), private members, getters, cascades, collection literals, and control flow with switch expressions, if-case, and guard clauses instead of if/else chains. Use when writing or reviewing Dart/Flutter code, naming things, or settling style questions. Analyzer configuration lives in dart-lint."
+description: "Dart code style and naming conventions from Effective Dart — dart format (tall style), lowerCamelCase/UpperCamelCase/snake_case rules, file and library naming, imports ordering, double-quoted strings only, dot shorthands for enums and static members (.center, .all(8), .fromSeed), no var (final, const, or an explicit type for mutable variables), type annotations, doc comments (///), private members, getters, cascades, collection literals, and control flow with switch expressions, if-case, and guard clauses instead of if/else chains. Use when writing or reviewing Dart/Flutter code, naming things, or settling style questions. Analyzer configuration lives in dart-lint."
 license: MIT
 metadata:
   author: Matiss Kalnins
@@ -96,6 +96,47 @@ int get count => _items.length;
 - Use tear-offs: `items.forEach(print)`, `onPressed: _submit`. Prefer `for` loops over `forEach` with a closure body.
 - Don't use `new`. Don't write `this.` unless it disambiguates.
 
+## Dot shorthands (Dart 3.10+)
+
+**Use the `.` shorthand wherever the expected type is known.** That covers enum values, static constants and getters, static methods, and named constructors:
+
+```dart
+// Bad
+Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start);
+Padding(padding: const EdgeInsets.all(8));
+BoxDecoration(borderRadius: BorderRadius.all(Radius.circular(8)));
+ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark));
+if (status == Status.active) { ... }
+
+// Good
+Column(mainAxisAlignment: .center, crossAxisAlignment: .start);
+Padding(padding: const .all(8));
+BoxDecoration(borderRadius: .all(.circular(8)));
+ThemeData(colorScheme: .fromSeed(seedColor: seed, brightness: .dark));
+if (status == .active) { ... }
+```
+
+Where the shorthand works:
+
+| Position | Example |
+| --- | --- |
+| Arguments | `textAlign: .center`, `fit: .cover`, `fontWeight: .bold`, `padding: const .symmetric(horizontal: 8)` |
+| Switch cases and patterns | `case .active:`, `.paid => "Paid"`, `Order(status: .shipped)` |
+| The right-hand side of `==` / `!=` | `status == .archived` |
+| Return values and `=>` bodies with a declared return type | `Status parse(String s) => .unknown;` |
+| Typed declarations and parameter defaults | `final Duration timeout = .zero;`, `[this.stackTrace = .empty]`, `final ProductStatus status = .unknown` |
+| Annotations with typed parameters | `@JsonSerializable(fieldRename: .snake)` |
+| Static methods and getters of the expected type | `final int n = .parse(raw);`, `width: .infinity` |
+
+Flutter's abstract parameter types forward the common members, so `padding: .all(8)`, `margin: .symmetric(...)`, `alignment: .center`, and `borderRadius: .circular(8)` work even though the parameters are typed `EdgeInsetsGeometry`, `AlignmentGeometry`, and `BorderRadiusGeometry`.
+
+Keep the longhand when:
+
+- **There's no expected type.** `final status = Status.active;` stays longhand. Don't add a type annotation just to use a shorthand.
+- **The member lives on a different class than the expected type**: `Colors.red` (expects `Color`), `Icons.add` (expects `IconData`), and `SizedBox.shrink()` where a `Widget` is expected.
+- **The parameter is typed `Object`/`Enum`**: `@JsonKey(unknownEnumValue: ProductStatus.unknown)`.
+- **It's an unnamed constructor.** Write `Color(0xFF3D5AFE)`, not `.new(0xFF3D5AFE)`. `.new(...)` compiles, but hides which type is being built.
+
 ## Control flow: pattern matching over if/else
 
 **Never write `else` or `else if`.** Branching is a `switch` expression (when it produces a value), a `switch` statement (when it runs effects), or an `if (x case pattern)` (when it matches one shape and binds values).
@@ -126,8 +167,8 @@ String label(Order o) {
 
 // Good
 String label(Order o) => switch (o) {
-      Order(status: Status.paid) => "Paid",
-      Order(status: Status.shipped, :final trackingId?) => "Shipped ($trackingId)",
+      Order(status: .paid) => "Paid",
+      Order(status: .shipped, :final trackingId?) => "Shipped ($trackingId)",
       _ => "Pending",
     };
 
@@ -191,6 +232,7 @@ Order: `dart:` → `package:` → relative, each group alphabetized, separated b
 - [ ] No `else`/`else if`: switch expressions/statements, `if case`, or guard clauses instead
 - [ ] Switches over sealed/enum types are exhaustive without `_`/`default`
 - [ ] Double-quoted strings only
+- [ ] Dot shorthands for enum values, static members, and named constructors wherever the type is known
 - [ ] No stray `dynamic`
 - [ ] Classes immutable: `final` fields, unmodifiable collections, no setters
 - [ ] Public API has `///` docs and explicit types
