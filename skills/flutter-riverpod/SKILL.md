@@ -35,13 +35,16 @@ In the feature-based layout (see `flutter-project-layout`), each feature's provi
 ```dart
 part "products.g.dart";
 
-// Functional: derived/computed or simple fetches (read-only)
-@riverpod
-ApiClient apiClient(Ref ref) => ApiClient(baseUrl: Env.apiUrl);
+// Functional: wiring and simple fetches (read-only)
+@Riverpod(keepAlive: true)
+ProductsApi productsApi(Ref ref) => ProductsApi(ref.watch(dioProvider));
+
+@Riverpod(keepAlive: true)
+ProductsRepository productsRepository(Ref ref) => ProductsRepository(ref.watch(productsApiProvider));
 
 @riverpod
-Future<Product> product(Ref ref, String id) =>         // family via parameters
-    ref.watch(productRepositoryProvider).fetch(id);
+Future<Product> product(Ref ref, String id) async =>   // family via parameters
+    (await ref.watch(productsRepositoryProvider).byId(id)).valueOrThrow();
 
 // Class-based: state + methods that mutate it
 @riverpod
@@ -56,11 +59,11 @@ class Cart extends _$Cart {
 @riverpod
 class ProductList extends _$ProductList {
   @override
-  Future<List<Product>> build() async =>
-      (await ref.watch(productRepositoryProvider).fetchAll()).valueOrThrow();   // Result → AsyncValue
+  Future<IList<Product>> build() async =>
+      (await ref.watch(productsRepositoryProvider).page(1)).valueOrThrow();   // Result → AsyncValue
 
   Future<void> addProduct(CreateProductRequest p) async {
-    final result = await ref.read(productRepositoryProvider).create(p);
+    final result = await ref.read(productsRepositoryProvider).create(p);
     if (!ref.mounted) return;
     switch (result) {
       case Ok():
@@ -234,7 +237,7 @@ Override async-initialized providers exactly like `main.dart` does: `sharedPrefe
 ```dart
 test("cart adds items", () {
   final container = ProviderContainer.test(
-    overrides: [productRepositoryProvider.overrideWithValue(FakeRepo())],
+    overrides: [productsRepositoryProvider.overrideWithValue(FakeProductsRepository())   // implements ProductsRepository],
   );
   container.read(cartProvider.notifier).add(item);
   expect(container.read(cartProvider), [item]);
@@ -253,7 +256,8 @@ testWidgets("shows products", (tester) async {
 ## Anti-patterns
 
 - `ref.read` in `build` (it won't update), or `ref.watch` in callbacks.
-- Passing `WidgetRef` into repositories or services. Pass the values they need, or make them providers.
+- Calling a Retrofit API from a provider or widget. APIs are only called from their repository.
+- Passing `WidgetRef` into repositories. Pass the values they need, or make them providers.
 - Global mutable singletons alongside Riverpod. Make them providers so they can be overridden in tests.
 - `.when` / `.maybeWhen` / `.whenOrNull` / `.whenData` / `.map` / `.maybeMap` / `.mapOrNull` on `AsyncValue`. Use `switch`.
 - Using the legacy `StateProvider`/`StateNotifierProvider`/`ChangeNotifierProvider` in new code (moved to `package:flutter_riverpod/legacy.dart` in 3.0).

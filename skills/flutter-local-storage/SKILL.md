@@ -115,4 +115,4 @@ The database is the single source of truth: the network fills it, and the UI wat
 
 - drift: `AppDatabase(NativeDatabase.memory())` for fast, isolated tests.
 - shared_preferences: `SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();` (from `shared_preferences_platform_interface`), or fake your `SettingsRepository`.
-- Secure storage: fake the wrapper interface. Don't test the plugin itself.
+- Secure storage: `FlutterSecureStorage.setMockInitialValues({...})`, or a fake `TokenStore` (`implements TokenStore`). Don't test the plugin itself.

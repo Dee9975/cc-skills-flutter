@@ -242,7 +242,7 @@ abstract class ProductsApi {
 ```
 
 - Run `dart run build_runner build -d` to generate `products_api.g.dart`. Never edit generated files.
-- The interface holds only endpoint declarations. The feature's repository wraps every call in `Result.guard` (see `dart-error-handling`):
+- The interface holds only endpoint declarations. **A Retrofit API is only ever called from its repository**: one concrete `final class` per API that wraps every call in `Result.guard` (see `dart-error-handling`). Providers and widgets call the repository, never the API. No abstract repository, no `Impl` class, no data-source layer in between:
 
 ```dart
 // features/products/repositories/products_repository.dart
@@ -252,6 +252,8 @@ final class const ProductsRepository(final ProductsApi _api) {
     final result = await Result.guard(_api.list(page: page, cancelToken: cancel));
     return result.map((products) => products.lock);   // List → IList (fast_immutable_collections)
   }
+
+  Future<Result<Product>> byId(String id) => Result.guard(_api.byId(id));
 
   Future<Result<Product>> create(CreateProductRequest body) => Result.guard(_api.create(body));
 }
@@ -271,7 +273,7 @@ final class const ProductsRepository(final ProductsApi _api) {
 
 ## WebSockets
 
-Use `web_socket_channel`. Wrap the channel in a service that exposes a typed `Stream`, reconnects with backoff, and closes the sink on dispose.
+Use `web_socket_channel`. Wrap the channel in the feature's repository, which exposes a typed `Stream`, reconnects with backoff, and closes the sink on dispose.
 
 ## Security
 

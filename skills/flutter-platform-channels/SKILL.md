@@ -78,7 +78,7 @@ let controller = window?.rootViewController as! FlutterViewController
 BatteryApiSetup.setUp(binaryMessenger: controller.binaryMessenger, api: BatteryApiImpl())
 ```
 
-Dart side: `final info = await Result.guard(BatteryApi().getBatteryInfo());`. Wrap it in a repository or service so the app depends on an interface, not on the generated class. Pigeon's generated data classes are mutable, so map them to immutable domain models at the service boundary and never let them reach state or widgets.
+Dart side: `final info = await Result.guard(BatteryApi().getBatteryInfo());`. Call it only from the feature's repository, exactly like a Retrofit API. Pigeon's generated data classes are mutable, so map them to immutable domain models at the service boundary and never let them reach state or widgets.
 
 ## Raw MethodChannel (when Pigeon is overkill)
 
@@ -132,7 +132,7 @@ setUp(() {
 });
 ```
 
-For Pigeon APIs, depend on an interface and inject a fake in Dart tests. Test the native side with JUnit and XCTest against the generated `HostApi` implementations.
+For Pigeon APIs, mock the generated API class in repository tests (`class MockBatteryApi extends Mock implements BatteryApi {}`). Test the native side with JUnit and XCTest against the generated `HostApi` implementations.
 
 ## Errors
 

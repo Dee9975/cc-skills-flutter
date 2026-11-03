@@ -66,7 +66,7 @@ verify(() => repo.fetchAll()).called(1);
 
 - Prefer hand-written **fakes** (`FakeProductRepo` with an in-memory list) for repositories you use in many tests. Use **mocks** to verify interactions or to stub one-off errors.
 - Call `registerFallbackValue(FakeX())` in `setUpAll` when you use `any()` with custom types.
-- Mock at your own boundaries (the repository interface). Never mock `Dio`, `http.Client`, or Flutter itself, when faking one layer up would do.
+- Mock at your own boundaries: the repository class (`implements ProductsRepository`, or a mocktail mock), and the Retrofit API in repository tests. Never mock `Dio`, `http.Client`, or Flutter itself, when faking one layer up would do.
 
 ## Testing Result values
 

@@ -87,6 +87,8 @@ screens ─▶ providers ─▶ repositories ─▶ api
    └──▶ components             └───────────┴──▶ models
 ```
 
+- **A Retrofit API is only called by its repository.** Each API gets exactly one concrete repository (`final class ProductsRepository`), shared by every screen in the feature. When a screen needs something new, add a method to that repository.
+- **No clean-architecture scaffolding.** No abstract repository + `Impl` pair, no use cases or interactors, no remote/local data-source classes, no mapper classes, no per-screen repository variants. Tests mock or `implements` the concrete repository (every Dart class is already an interface).
 - Components never import providers, repositories, or api. If a part of a screen needs its own narrow subscription for rebuild performance, write it as a small connector widget in `screens/` (or private to the screen file), not in `components/`.
 - Screens never import repositories or api directly. They go through providers.
 - Nothing above `api/` ever sees an exception. Repositories return `Result<T>`, providers turn results into `AsyncValue<T>`, and screens match on domain models and `AppFailure`.
