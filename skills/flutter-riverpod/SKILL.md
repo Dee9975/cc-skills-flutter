@@ -45,10 +45,10 @@ Future<Product> product(Ref ref, String id) =>         // family via parameters
 @riverpod
 class Cart extends _$Cart {
   @override
-  List<Item> build() => const [];
+  IList<Item> build() => const IListConst([]);
 
-  void add(Item item) => state = [...state, item];
-  void remove(String id) => state = [for (final i in state) if (i.id != id) i];
+  void add(Item item) => state = state.add(item);                      // IList returns a new list
+  void remove(String id) => state = state.removeWhere((i) => i.id == id);
 }
 
 @riverpod
@@ -76,7 +76,7 @@ class ProductList extends _$ProductList {
 
 ## Immutability
 
-- `state` is always a deeply immutable value: a freezed class, a record, or a primitive, with unmodifiable collections. Replace it (`state = state.copyWith(...)`, `state = [...state, item]`). Never mutate it in place: `state.add(x)` doesn't notify listeners, and it breaks every widget that assumed the old value was stable.
+- `state` is always a deeply immutable value: a freezed primary-constructor class, a record, a primitive, or an `IList`/`ISet`/`IMap`. Replace it (`state = state.copyWith(...)`, `state = state.add(item)`). Never mutate it in place: `state.add(x)` doesn't notify listeners, and it breaks every widget that assumed the old value was stable.
 - A Notifier has no mutable fields other than `state`. Dependencies are read through `ref`, and anything else that changes over time is part of `state`.
 - Lift UI state into notifiers too (selected tab, filters, expanded items, form drafts), scoped to the route with autoDispose. Don't keep it in a `ConsumerStatefulWidget`.
 - Only connector widgets (`ConsumerWidget`, `Consumer`) touch `ref`. Pass values and notifier methods down as plain props and callbacks to presentational `StatelessWidget`s.

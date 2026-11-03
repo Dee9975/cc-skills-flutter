@@ -22,6 +22,7 @@ metadata:
 7. **Feature-based architecture.** Each feature in `lib/features/<feature>/` owns its `screens/`, `components/`, `providers/`, `repositories/`, `api/` (Retrofit), and `models/`. Other features see it only through its barrel file (see `flutter-project-layout`).
 8. **Results, not exceptions.** Everything fallible returns `Result<T>` (`Ok`/`Err` with a sealed `AppFailure`), built with `Result.guard(future)`, the only `try`/`catch` in the app. Riverpod providers turn results into plain `AsyncValue<T>` (see `dart-error-handling`).
 9. **async/await only.** Never `Future.then`, `.catchError`, `.whenComplete`, or `.onError`. Await every step, and handle failures with `Result.guard` + `switch`.
+10. **Primary-constructor models.** Every freezed and json_serializable class uses a Dart 3.13 primary constructor (`class const Person({required final String name}) with _$Person`) with `IList`/`ISet`/`IMap` collections and an explicit `toJson` (see `dart-json-serialization`).
 
 If any skill's guidance seems to conflict with these, these win. For example, never fix a performance problem by moving state back into a `StatefulWidget`. Narrow the subscription instead.
 
@@ -42,7 +43,7 @@ If any skill's guidance seems to conflict with these, these win. For example, ne
 | Write Riverpod providers/notifiers | `flutter-riverpod` | `dart-async`, `flutter-testing` |
 | Write Blocs/Cubits | `flutter-bloc` | `dart-async`, `flutter-testing` |
 | Add a REST endpoint (Retrofit) | `dart-networking` | `dart-json-serialization`, `dart-error-handling`, `flutter-project-layout` |
-| Model JSON, freezed, codegen | `dart-json-serialization` | `dart-modernize` (sealed/records) |
+| Model JSON, freezed, codegen | `dart-json-serialization` | `dart-modernize` (primary constructors, sealed) |
 | Persist data locally / securely | `flutter-local-storage` | `dart-async`, `dart-error-handling` |
 | Futures, streams, isolates | `dart-async` | `dart-error-handling` |
 | Failures, Result type, crash reporting | `dart-error-handling` | `dart-async`, `flutter-riverpod` |

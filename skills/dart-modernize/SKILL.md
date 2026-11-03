@@ -20,6 +20,7 @@ metadata:
 | Wildcard variables (`_` doesn't bind, can repeat), tall formatter | 3.7 |
 | Null-aware collection elements (`?x`) | 3.8 |
 | Dot shorthands (`.center`, `.new()`) | 3.10 |
+| Primary constructors (`class const Point(final int x, final int y);`), concise `new`/`factory` constructors (`factory fromJson(...)`) | 3.13 |
 
 ## Records and destructuring
 
@@ -87,6 +88,26 @@ extension type const Meters(double value) {
 
 Use them for IDs and units so you can't mix them up. They're erased at runtime, so `is UserId` checks against `String`. Don't rely on them for runtime safety.
 
+## Primary constructors (3.13)
+
+```dart
+class const Point(final int x, final int y);                 // fields + const constructor in the header
+
+class User({required final String name, final int age = 0}) {
+  this : assert(age >= 0);                                     // initializer list / body via `this`
+}
+
+class Employee(super.name, final String role) extends Person;
+
+class Temperature(final double celsius) {
+  factory fromFahrenheit(double f) => Temperature((f - 32) * 5 / 9);   // concise factory: no class-name prefix
+}
+```
+
+- Use them for every freezed and json_serializable model (see `dart-json-serialization`), and for small value classes in general.
+- A `const` primary constructor can have an initializer list but no body block.
+- A header parameter without `final` (or `var`) is a plain parameter and declares no field. In this codebase, fields are always `final` and never `var`.
+
 ## Smaller features
 
 - Wildcards: `onTap: (_, _) {}` and `final (_, second) = pair;`
@@ -101,6 +122,7 @@ Use them for IDs and units so you can't mix them up. They're erased at runtime, 
 3. Replace these by hand where `dart fix` doesn't:
    - Every `if`/`else` and `else if` chain → a `switch` expression/statement, `if case`, or guard clauses (see `dart-code-style`)
    - Abstract class plus `is` checks → `sealed` class
+   - Classes with a constructor that only assigns fields, and freezed factory-constructor models → primary constructors
    - `Tuple2`/helper classes for returns → records
    - Manual `Map` JSON validation → `if (json case {...})`
 4. Common Flutter API migrations:

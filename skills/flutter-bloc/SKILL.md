@@ -30,8 +30,8 @@ sealed class SearchState extends Equatable {
 final class SearchIdle extends SearchState { const SearchIdle(); }
 final class SearchLoading extends SearchState { const SearchLoading(); }
 final class SearchSuccess extends SearchState {
-  SearchSuccess(List<Result> results) : results = List.unmodifiable(results);
-  final List<Result> results;   // unmodifiable: final alone doesn't stop mutation
+  const SearchSuccess(this.results);
+  final IList<SearchHit> results;   // IList: final alone wouldn't stop mutation of a List
   @override
   List<Object?> get props => [results];
 }
@@ -43,7 +43,7 @@ final class SearchFailure extends SearchState {
 }
 ```
 
-States are deeply immutable and need value equality (equatable or freezed). Every field is `final`, and collections are unmodifiable (`List.unmodifiable`, freezed, or `IList` from `fast_immutable_collections`). Bloc skips emitting a state equal to the current one, so mutating a list inside the current state and re-emitting it silently does nothing. Always emit a new instance.
+States are deeply immutable and need value equality (equatable or freezed). Every field is `final`, and collections are `IList`/`ISet`/`IMap` from `fast_immutable_collections`. Prefer freezed primary-constructor classes for states (see `dart-json-serialization`); hand-written `Equatable` states like the one above are fine too. Bloc skips emitting a state equal to the current one, so mutating a list inside the current state and re-emitting it silently does nothing. Always emit a new instance.
 
 ## Bloc with a transformer
 
@@ -89,7 +89,7 @@ BlocBuilder<SearchBloc, SearchState>(
   builder: (context, state) => switch (state) {
     SearchIdle() => const Hint(),
     SearchLoading() => const LinearProgressIndicator(),
-    SearchSuccess(:final results) => ResultsList(results),
+    SearchSuccess(:final results) => SearchHitList(results),
     SearchFailure(:final failure) => ErrorText(failureMessage(failure)),
   },
 );
@@ -126,10 +126,10 @@ final count = context.select((CartBloc b) => b.state.items.length);
 ```dart
 blocTest<SearchBloc, SearchState>(
   "emits loading then success",
-  build: () => SearchBloc(FakeSearchRepository(results: [r1])),
+  build: () => SearchBloc(FakeSearchRepository(hits: IList([hit1]))),
   act: (bloc) => bloc.add(QueryChanged("flutter")),
   wait: const Duration(milliseconds: 300),   // debounce
-  expect: () => [const SearchLoading(), SearchSuccess([r1])],
+  expect: () => [const SearchLoading(), SearchSuccess(IList([hit1]))],
 );
 ```
 

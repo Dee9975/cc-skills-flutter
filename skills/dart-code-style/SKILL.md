@@ -170,7 +170,8 @@ Order: `dart:` → `package:` → relative, each group alphabetized, separated b
 ## Immutability (default for every class)
 
 - Classes are immutable unless they wrap a framework-owned mutable object (a controller, a socket, a stream controller). Every field is `final`, constructors are `const` where possible, and hand-written value classes carry `@immutable` from `package:meta`.
-- `final` isn't enough for collections. Store `List.unmodifiable(...)`/`Set.unmodifiable(...)`/`Map.unmodifiable(...)`, `IList`/`ISet`/`IMap` from `fast_immutable_collections`, or use freezed, whose collections are unmodifiable by default.
+- `final` isn't enough for collections. Fields in models and state are `IList`/`ISet`/`IMap` from `fast_immutable_collections`. Use `List.unmodifiable(...)` only at a boundary that requires a plain `List`.
+- Models, DTOs, and state classes use **primary constructors** with freezed (`class const Person({required final String name}) with _$Person`). See `dart-json-serialization`.
 - No public setters and no mutating methods on models. "Changing" a value returns a new instance (`copyWith`, or a transition method returning the new value).
 - Locals are `final` unless reassigned. Never mutate a collection you received as a parameter. Build a new one.
 - Use records for small immutable value groupings.

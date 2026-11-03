@@ -64,7 +64,7 @@ To make a project always load the right skills, run `/flutter-how-to configure` 
 | `flutter-riverpod` | Riverpod 3 codegen, Notifier/AsyncNotifier, AsyncValue, testing |
 | `flutter-bloc` | Cubit vs Bloc, transformers, BlocListener/Builder, bloc_test |
 | `dart-networking` | dio + Retrofit API clients, auth interceptors, error mapping, retries, uploads |
-| `dart-json-serialization` | json_serializable, freezed 3, DTOs, build_runner |
+| `dart-json-serialization` | freezed 4 + json_serializable with primary constructors, immutable collections, unions, DTOs |
 | `flutter-local-storage` | shared_preferences, secure storage, drift, offline-first |
 
 ### Quality & tooling
@@ -80,7 +80,7 @@ To make a project always load the right skills, run `/flutter-how-to configure` 
 
 ## Versions
 
-The skills target **Dart 3.x** and current **stable Flutter**, along with Riverpod 3, Bloc 9, freezed 3, and go_router. Where advice depends on a version, the skill says so and tells the agent to check `pubspec.yaml` / `pubspec.lock` first.
+The skills target **Dart 3.13+** (primary constructors) and current **stable Flutter**, along with Riverpod 3, Bloc 9, freezed 4, Retrofit, fast_immutable_collections, and go_router. Where advice depends on a version, the skill says so and tells the agent to check `pubspec.yaml` / `pubspec.lock` first.
 
 ## Contributing
 

@@ -1,6 +1,6 @@
 ---
 name: flutter-state-management
-description: "State management in Flutter with strict immutability and lifted state — lifting every meaningful value (selection, filters, form drafts, expanded flags, pagination) out of widgets into an owning notifier/bloc/view model scoped to app, feature, or route; deeply immutable state (final fields, @immutable, unmodifiable collections, freezed, fast_immutable_collections); pure state transitions; value equality; sealed loading/data/error states; connector vs presentational widgets; narrow subscriptions to avoid rebuild storms; choosing Riverpod, Bloc, or ValueNotifier MVVM. Use when designing state, choosing a library, reviewing state shape, or refactoring setState-heavy screens. For library APIs, load flutter-riverpod or flutter-bloc."
+description: "State management in Flutter with strict immutability and lifted state — lifting every meaningful value (selection, filters, form drafts, expanded flags, pagination) out of widgets into an owning notifier/bloc/view model scoped to app, feature, or route; deeply immutable state (freezed primary-constructor classes, IList/ISet/IMap from fast_immutable_collections, @immutable); pure state transitions; value equality; sealed loading/data/error states; connector vs presentational widgets; narrow subscriptions to avoid rebuild storms; choosing Riverpod, Bloc, or ValueNotifier MVVM. Use when designing state, choosing a library, reviewing state shape, or refactoring setState-heavy screens. For library APIs, load flutter-riverpod or flutter-bloc."
 license: MIT
 metadata:
   author: Matiss Kalnins
@@ -27,23 +27,20 @@ Every value that affects what the user sees, or that would be missed if lost, li
 
 ```dart
 @freezed
-abstract class CartState with _$CartState {
-  const CartState._();
-  const factory CartState({
-    @Default(<Item>[]) List<Item> items,   // freezed makes collections unmodifiable
-    @Default(<String>{}) Set<String> expandedIds,
-    String? couponCode,
-    AppFailure? syncFailure,               // last failed save, shown by the UI
-  }) = _CartState;
-
+class const CartState({                                   // primary constructor (see dart-json-serialization)
+  final IList<Item> items = const IListConst([]),        // IList: immutable, value equality
+  final ISet<String> expandedIds = const ISetConst({}),
+  final String? couponCode,
+  final AppFailure? syncFailure,                         // last failed save, shown by the UI
+}) with _$CartState {
   int get total => items.fold(0, (sum, i) => sum + i.price);   // derived, not stored
 }
 ```
 
 - **Every field is `final`, and every class is immutable.** Annotate hand-written state with `@immutable` (`package:meta`) and give it `const` constructors.
-- **Collections are unmodifiable, not just `final`.** A `final List` can still be mutated. Use freezed (collections are unmodifiable by default, so never set `makeCollectionsUnmodifiable: false`), `List.unmodifiable(...)` in hand-written constructors, or `fast_immutable_collections` (`IList`, `ISet`, `IMap`, which also have value equality).
+- **Collections are `IList` / `ISet` / `IMap`** from `fast_immutable_collections`, never `List`/`Set`/`Map`. A `final List` can still be mutated, and freezed primary-constructor classes don't wrap collections for you. The `I*` types have value equality, and every change returns a new instance.
 - **Value equality is required** (freezed, records, `equatable`), so unchanged state doesn't notify, and tests can compare states directly.
-- **Change state by replacing it**, through `copyWith`, collection literals, or spreads. Never mutate it in place and then notify.
+- **Change state by replacing it**, through `copyWith` and the `I*` collection methods (`items.add(x)` returns a new `IList`). Never mutate it in place and then notify.
 - **No impossible states.** Use a sealed hierarchy, or `AsyncValue`, instead of `isLoading` + `error` + nullable data.
 - **Derive, don't duplicate**: computed getters (`total`, `isValid`, `emailError`) instead of extra stored fields.
 
@@ -53,12 +50,12 @@ Put the logic in pure functions (or pure methods on the state), and keep the not
 
 ```dart
 extension CartTransitions on CartState {
-  CartState add(Item item) => copyWith(items: [...items, item]);
-  CartState remove(String id) => copyWith(items: [for (final i in items) if (i.id != id) i]);
+  CartState add(Item item) => copyWith(items: items.add(item));
+  CartState remove(String id) => copyWith(items: items.removeWhere((i) => i.id == id));
   CartState toggleExpanded(String id) => copyWith(
         expandedIds: switch (expandedIds.contains(id)) {
-          true => {for (final e in expandedIds) if (e != id) e},
-          false => {...expandedIds, id},
+          true => expandedIds.remove(id),
+          false => expandedIds.add(id),
         },
       );
 }
@@ -125,7 +122,7 @@ class CartList extends StatelessWidget { ... }   // presentational: values + cal
 
 - [ ] No meaningful values in widget `State` or `setState`; everything lifted to an owner
 - [ ] Each piece of state has exactly one owner, scoped as high as it's meaningful
-- [ ] State classes are `@immutable`/freezed, with unmodifiable collections and value equality
+- [ ] State classes are freezed primary-constructor classes (or `@immutable`), with `IList`/`ISet`/`IMap` collections and value equality
 - [ ] No in-place mutation; transitions are pure and unit-tested
 - [ ] Sealed or `AsyncValue` states; no boolean-flag combinations
 - [ ] Only connector widgets touch the state library; subscriptions use `select`

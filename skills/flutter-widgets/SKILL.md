@@ -119,9 +119,7 @@ Form values and validation errors are lifted state. Validation is a pure functio
 ```dart
 // state layer
 @freezed
-abstract class SignUpForm with _$SignUpForm {
-  const SignUpForm._();
-  const factory SignUpForm({@Default("") String email, @Default(false) bool submitted}) = _SignUpForm;
+class const SignUpForm({final String email = "", final bool submitted = false}) with _$SignUpForm {
   String? get emailError => switch ((submitted, email.contains("@"))) {
         (true, false) => "Enter a valid email",
         _ => null,

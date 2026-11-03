@@ -37,9 +37,11 @@ void main() {
       expect(before.items, hasLength(1));
     });
 
-    test("items cannot be mutated in place", () {
+    test("changing items returns a new list and leaves the state untouched", () {
       final cart = const CartState().add(item());
-      expect(() => cart.items.add(item()), throwsUnsupportedError);
+      final grown = cart.items.add(item());   // IList: returns a new instance
+      expect(cart.items, hasLength(1));
+      expect(grown, hasLength(2));
     });
   });
 }

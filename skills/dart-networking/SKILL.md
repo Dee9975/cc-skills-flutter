@@ -162,9 +162,9 @@ final class ProductsRepository {
   const ProductsRepository(this._api);
   final ProductsApi _api;
 
-  Future<Result<List<Product>>> page(int page, {CancelToken? cancel}) async {
+  Future<Result<IList<Product>>> page(int page, {CancelToken? cancel}) async {
     final result = await Result.guard(_api.list(page: page, cancelToken: cancel));
-    return result.map((dtos) => List.unmodifiable(dtos.map((d) => d.toDomain())));
+    return result.map((dtos) => IList(dtos.map((d) => d.toDomain())));
   }
 
   Future<Result<Product>> create(CreateProductDto body) async {
