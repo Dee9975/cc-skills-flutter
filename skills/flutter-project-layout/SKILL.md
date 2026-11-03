@@ -165,14 +165,22 @@ final class AuthRepository {
   final AuthApi _api;
   final TokenStore _tokens;
 
-  Future<Result<User>> login({required String email, required String password}) {
+  Future<Result<User>> login({required String email, required String password}) async {
     final request = LoginRequestDto(email: email, password: password);
-    return Result.guard(_api.login(request))
-        .andThen((t) => Result.guard(_tokens.save(access: t.accessToken, refresh: t.refreshToken)))
-        .andThen((_) => me());
+    return Result.guard(_login(request));
   }
 
-  Future<Result<User>> me() => Result.guard(_api.me()).map((dto) => dto.toDomain());
+  Future<Result<User>> me() async {
+    final result = await Result.guard(_api.me());
+    return result.map((dto) => dto.toDomain());
+  }
+
+  Future<User> _login(LoginRequestDto request) async {
+    final tokens = await _api.login(request);
+    await _tokens.save(access: tokens.accessToken, refresh: tokens.refreshToken);
+    final dto = await _api.me();
+    return dto.toDomain();
+  }
 }
 
 // screens/login_screen.dart: the connector

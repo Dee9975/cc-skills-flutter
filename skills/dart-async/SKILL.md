@@ -1,6 +1,6 @@
 ---
 name: dart-async
-description: "Asynchronous Dart — Future, async/await, the event loop and microtasks, Future.wait and record .wait, timeouts, cancellation patterns, Stream (single-subscription vs broadcast), StreamController, async*/yield, StreamSubscription lifecycle, debounce, Completer, and isolates (Isolate.run, compute, long-lived isolates) for CPU-heavy work. Use when writing or reviewing async code, fixing unawaited futures, leaking subscriptions, 'setState() called after dispose()', or UI freezes from heavy computation."
+description: "Asynchronous Dart with async/await only (never Future.then, catchError, whenComplete, onError) — Future, the event loop and microtasks, Future.wait and record .wait, timeouts, cancellation patterns, Stream (single-subscription vs broadcast), StreamController, async*/yield, StreamSubscription lifecycle, debounce, Completer, and isolates (Isolate.run, compute, long-lived isolates) for CPU-heavy work. Use when writing or reviewing async code, fixing unawaited futures, leaking subscriptions, 'setState() called after dispose()', or UI freezes from heavy computation."
 license: MIT
 metadata:
   author: Matiss Kalnins
@@ -10,6 +10,36 @@ metadata:
 **Persona:** You know Dart runs on a single-threaded event loop. Async code means "don't block the loop" and isolates mean "real parallelism", and you never mix the two up.
 
 ## Futures
+
+**Always use `async`/`await`. Never use `Future.then`, `.catchError`, `.whenComplete`, or `.onError`, and don't write callback-chaining extensions on `Future`.** Awaited code reads top to bottom, works with `switch`, `Result.guard`, and `mounted` checks, and keeps stack traces readable.
+
+```dart
+// Bad
+repo.load().then((user) => show(user)).catchError((e) => log(e)).whenComplete(hideSpinner);
+
+// Good
+Future<void> load() async {
+  final result = await repo.load();         // Result.guard inside the repository
+  switch (result) {
+    case Ok(:final value):
+      show(value);
+    case Err(:final failure):
+      log(failure);
+  }
+  hideSpinner();
+}
+```
+
+| Instead of | Write |
+| --- | --- |
+| `f.then((v) => g(v))` | `final v = await f; g(v);` |
+| `f.catchError(...)` / `f.onError(...)` | `await Result.guard(f)` + `switch` (see `dart-error-handling`) |
+| `f.whenComplete(cleanup)` | `await` the work, then call `cleanup()` on the next line. Results don't throw, so it always runs |
+| `Future.delayed(d).then((_) => x())` | `await Future<void>.delayed(d); x();` |
+| `.then` to fire and forget | `unawaited(doWork());`, where `doWork` is an `async` function |
+
+Static combinators that you `await` are fine: `Future.wait`, the record `.wait`, `Future.any`, and `.timeout(...)`.
+
 
 - Always `await`, return, or explicitly `unawaited(...)` (from `dart:async`) a Future. Enable the `unawaited_futures` and `discarded_futures` lints. A dropped Future swallows its errors.
 - Mark functions `async` only if they `await`. Return `Future<void>`, never `void`, from async functions (except overrides that require `void`, like `initState`).

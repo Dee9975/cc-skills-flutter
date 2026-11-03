@@ -21,6 +21,7 @@ metadata:
 6. **Double quotes.** String literals always use `"…"`, never `'…'` (lint: `prefer_double_quotes`).
 7. **Feature-based architecture.** Each feature in `lib/features/<feature>/` owns its `screens/`, `components/`, `providers/`, `repositories/`, `api/` (Retrofit), and `models/`. Other features see it only through its barrel file (see `flutter-project-layout`).
 8. **Results, not exceptions.** Everything fallible returns `Result<T>` (`Ok`/`Err` with a sealed `AppFailure`), built with `Result.guard(future)`, the only `try`/`catch` in the app. Riverpod providers turn results into plain `AsyncValue<T>` (see `dart-error-handling`).
+9. **async/await only.** Never `Future.then`, `.catchError`, `.whenComplete`, or `.onError`. Await every step, and handle failures with `Result.guard` + `switch`.
 
 If any skill's guidance seems to conflict with these, these win. For example, never fix a performance problem by moving state back into a `StatefulWidget`. Narrow the subscription instead.
 

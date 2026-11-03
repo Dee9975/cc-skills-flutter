@@ -46,6 +46,10 @@ jobs:
         run: |
           ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
             '\bcatch\b|\bon [A-Z][A-Za-z]*(Exception|Error)\b' lib | grep -v '^lib/core/result/'
+      - name: No Future callback chaining
+        run: |
+          ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
+            '\.(then|catchError|whenComplete|onError)\(' lib test
       - name: No AsyncValue.when-style callbacks
         run: |
           ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \

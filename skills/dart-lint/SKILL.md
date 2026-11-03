@@ -94,6 +94,18 @@ The project rule is: failures travel as `Result<T>`, and `Result.guard` in `lib/
     '\bcatch\b|\bon [A-Z][A-Za-z]*(Exception|Error)\b' lib | grep -v '^lib/core/result/'
 ```
 
+### Enforcing async/await over Future callbacks
+
+The project rule is: futures are consumed with `await` only (see `dart-async`). No core lint bans `.then`, so add a CI check:
+
+```bash
+# fails on Future callback chaining (generated files excluded)
+! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
+    '\.(then|catchError|whenComplete|onError)\(' lib test
+```
+
+`StreamSubscription.onError(...)` is caught by this pattern too. Pass `onError:` to `listen(...)` instead.
+
 ### Enforcing switch over AsyncValue.when
 
 The project rule is: `AsyncValue` is consumed with `switch` only (see `flutter-riverpod`). No lint covers this, so add a CI check for the callback-style APIs:

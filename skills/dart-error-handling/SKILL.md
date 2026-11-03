@@ -1,6 +1,6 @@
 ---
 name: dart-error-handling
-description: "Result-based error handling for Dart and Flutter — a sealed Result<T> (Ok / Err) with Result.guard(future) that never throws, a sealed AppFailure hierarchy mapped from DioException, TimeoutException, FormatException, PlatformException, and unknown errors, pattern matching on results with switch, chaining with map and andThen, repositories returning Future<Result<T>>, converting results into Riverpod AsyncValue (toAsyncValue, valueOrThrow at the build boundary), no try/catch outside Result.guard, user-facing failure messages, global handlers (FlutterError.onError, PlatformDispatcher.instance.onError) for genuine bugs, and crash reporting. Use when designing failure handling, writing repositories, handling API or platform errors, or reviewing try/catch and throw usage."
+description: "Result-based error handling for Dart and Flutter — a sealed Result<T> (Ok / Err) with Result.guard(future) that never throws, a sealed AppFailure hierarchy mapped from DioException, TimeoutException, FormatException, PlatformException, and unknown errors, pattern matching on results with switch, composing fallible steps with async/await (one guarded private async method, or await + switch per Result), repositories returning Future<Result<T>>, converting results into Riverpod AsyncValue (toAsyncValue, valueOrThrow at the build boundary), no try/catch outside Result.guard, user-facing failure messages, global handlers (FlutterError.onError, PlatformDispatcher.instance.onError) for genuine bugs, and crash reporting. Use when designing failure handling, writing repositories, handling API or platform errors, or reviewing try/catch and throw usage."
 license: MIT
 metadata:
   author: Matiss Kalnins
@@ -43,11 +43,6 @@ sealed class Result<T> {
         Err(:final failure) => Err(failure),
       };
 
-  /// Runs the next fallible step only if this one succeeded.
-  Future<Result<R>> andThen<R>(Future<Result<R>> Function(T value) next) => switch (this) {
-        Ok(:final value) => next(value),
-        Err(:final failure) => Future.value(Err(failure)),
-      };
 }
 
 final class Ok<T> extends Result<T> {
@@ -68,11 +63,6 @@ final class Err<T> extends Result<T> {
   bool operator ==(Object other) => other is Err<T> && other.failure == failure;
   @override
   int get hashCode => Object.hash(Err, failure);
-}
-
-extension FutureResult<T> on Future<Result<T>> {
-  Future<Result<R>> map<R>(R Function(T value) transform) async => (await this).map(transform);
-  Future<Result<R>> andThen<R>(Future<Result<R>> Function(T value) next) async => (await this).andThen(next);
 }
 ```
 
@@ -129,15 +119,34 @@ final class UnknownFailure extends AppFailure {
 ## Using results
 
 ```dart
-// Repository: wrap each third-party call, map DTOs to domain models
-Future<Result<User>> me() => Result.guard(_api.me()).map((dto) => dto.toDomain());
+// Repository: await the guarded call, then map the DTO to a domain model
+Future<Result<User>> me() async {
+  final result = await Result.guard(_api.me());
+  return result.map((dto) => dto.toDomain());
+}
 
-// Multiple fallible steps: chain with andThen, so the first Err short-circuits
-Future<Result<User>> login({required String email, required String password}) {
+// Several third-party steps: write them as one private async method with plain awaits,
+// and guard that method once. The first step that throws becomes the Err.
+Future<Result<User>> login({required String email, required String password}) async {
   final request = LoginRequestDto(email: email, password: password);
-  return Result.guard(_api.login(request))
-      .andThen((tokens) => Result.guard(_tokens.save(access: tokens.accessToken, refresh: tokens.refreshToken)))
-      .andThen((_) => me());
+  return Result.guard(_login(request));
+}
+
+Future<User> _login(LoginRequestDto request) async {
+  final tokens = await _api.login(request);
+  await _tokens.save(access: tokens.accessToken, refresh: tokens.refreshToken);
+  final dto = await _api.me();
+  return dto.toDomain();
+}
+
+// Composing methods that already return Result: await each one, return early on Err
+Future<Result<Receipt>> checkout(Cart cart) async {
+  switch (await _orders.create(cart)) {
+    case Ok(value: final order):
+      return _payments.charge(order);
+    case Err(:final failure):
+      return Err(failure);
+  }
 }
 
 // Caller: pattern-match; both cases must be handled
