@@ -9,7 +9,7 @@ Each skill is a focused `SKILL.md` covering one topic: rules, idiomatic examples
 ### Claude Code (plugin marketplace)
 
 ```
-/plugin marketplace add __OWNER__/cc-skills-flutter
+/plugin marketplace add Dee9975/cc-skills-flutter
 /plugin install cc-skills-flutter@cc-skills-flutter
 ```
 
@@ -18,7 +18,7 @@ Each skill is a focused `SKILL.md` covering one topic: rules, idiomatic examples
 Copy the skills you want into your personal or project skills directory:
 
 ```bash
-git clone https://github.com/__OWNER__/cc-skills-flutter.git
+git clone https://github.com/Dee9975/cc-skills-flutter.git
 cp -r cc-skills-flutter/skills/* ~/.claude/skills/          # all projects
 # or
 cp -r cc-skills-flutter/skills/* your_app/.claude/skills/   # one project
