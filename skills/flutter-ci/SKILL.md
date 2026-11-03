@@ -38,6 +38,10 @@ jobs:
       - run: dart run build_runner build -d   # only if generated files aren't committed
       - run: dart format --output=none --set-exit-if-changed .
       - run: flutter analyze --fatal-infos
+      - name: No var declarations
+        run: |
+          ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
+            '(^|[^A-Za-z0-9_$.])var[[:space:]]+[A-Za-z_$(]' lib test
       - run: flutter test --coverage
       - uses: codecov/codecov-action@v5         # optional
         with: { files: coverage/lcov.info }

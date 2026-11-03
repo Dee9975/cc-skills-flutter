@@ -89,7 +89,7 @@ Use them for IDs and units so you can't mix them up. They're erased at runtime, 
 
 ## Smaller features
 
-- Wildcards: `onTap: (_, _) {}` and `var (_, second) = pair;`
+- Wildcards: `onTap: (_, _) {}` and `final (_, second) = pair;`
 - Digit separators: `const maxBytes = 10_000_000;`
 - Dot shorthands (3.10+): `mainAxisAlignment: .center`, `padding: .all(8)`, `final List<int> xs = .empty();` Use them where the context type makes the meaning obvious.
 - Null-aware elements: `[?maybeWidget]`, `{'k': ?maybeValue}`.

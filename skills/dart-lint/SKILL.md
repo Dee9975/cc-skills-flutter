@@ -23,6 +23,8 @@ analyzer:
     must_be_immutable: error              # @immutable classes (incl. all widgets) with non-final fields
     avoid_equals_and_hash_code_on_mutable_classes: error
     prefer_final_fields: error
+    prefer_final_locals: error
+    prefer_final_in_for_each: error
     unawaited_futures: error
     missing_required_param: error
     missing_return: error
@@ -34,34 +36,53 @@ analyzer:
 
 linter:
   rules:
-    - always_declare_return_types
-    - avoid_equals_and_hash_code_on_mutable_classes
-    - avoid_dynamic_calls
-    - avoid_print
-    - cancel_subscriptions
-    - close_sinks
-    - discarded_futures
-    - prefer_const_constructors
-    - prefer_const_constructors_in_immutables
-    - prefer_const_declarations
-    - prefer_const_literals_to_create_immutables
-    - prefer_final_fields
-    - prefer_final_in_for_each
-    - prefer_final_locals
-    - prefer_single_quotes
-    - sort_child_properties_last
-    - unawaited_futures
-    - unnecessary_await_in_return
-    - use_build_context_synchronously
-    - use_super_parameters
+    omit_local_variable_types: false     # conflicts with typed mutable locals (`int count = 0;`)
+    always_declare_return_types: true
+    avoid_equals_and_hash_code_on_mutable_classes: true
+    avoid_dynamic_calls: true
+    avoid_print: true
+    cancel_subscriptions: true
+    close_sinks: true
+    discarded_futures: true
+    prefer_const_constructors: true
+    prefer_const_constructors_in_immutables: true
+    prefer_const_declarations: true
+    prefer_const_literals_to_create_immutables: true
+    prefer_final_fields: true
+    prefer_final_in_for_each: true
+    prefer_final_locals: true
+    prefer_single_quotes: true
+    sort_child_properties_last: true
+    unawaited_futures: true
+    unnecessary_await_in_return: true
+    use_build_context_synchronously: true
+    use_super_parameters: true
 
 formatter:
   page_width: 80
 ```
 
+### Enforcing "no `var`"
+
+The project rule is: never use `var`. Use `final`/`const`, or an explicit type when a variable really is reassigned (see `dart-code-style`). The analyzer covers most of it:
+
+- `prefer_final_locals`, `prefer_final_in_for_each`, and `prefer_final_fields` as **errors** flag every `var` (or typed variable) that's never reassigned, so those become `final`.
+- `omit_local_variable_types: false` keeps typed mutable locals legal. Disable it in any included rule set that turns it on.
+- No built-in lint bans `var` on its own. `always_specify_types` bans it, but also forces types on every `final` local and closure parameter, which this style doesn't want. Close the gap with a CI check:
+
+```bash
+# fails if any Dart source declares with `var` (generated files excluded)
+! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
+    '(^|[^A-Za-z0-9_$.])var[[:space:]]+[A-Za-z_$(]' lib test integration_test
+```
+
+Agents writing code in this style must never emit `var`, even in tests, examples, or throwaway snippets.
+
+### Rule sets
+
 - **Rule sets**: `lints/core` (minimal) < `lints/recommended` < `flutter_lints` (recommended + Flutter rules) < `very_good_analysis` (strict and opinionated). For a new app, `flutter_lints` plus the extras above is a good balance. Use `very_good_analysis` if the team wants maximum strictness.
 - The `strict-*` language modes catch a lot of real bugs. Enable them on new projects. On existing projects, enable them one at a time and fix what turns up.
-- Disable a rule from an included set with `rule_name: false` under `linter: rules:` (that needs the map form, `rule: true/false`, rather than a list).
+- Disable a rule from an included set with `rule_name: false` under `linter: rules:`. That needs the map form (`rule: true/false`) used above, rather than a list.
 - Check the [linter rules index](https://dart.dev/tools/linter-rules) before adding rules, since some conflict (e.g. `prefer_double_quotes` vs `prefer_single_quotes`) or are deprecated.
 
 ## Running

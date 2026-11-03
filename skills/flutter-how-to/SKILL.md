@@ -16,6 +16,8 @@ metadata:
 2. **State is lifted.** Every meaningful value (data, selection, filters, form drafts, expanded flags) has one owner in the state layer, scoped as high as it's meaningful. Widgets don't own state. Only controller leaves hold framework objects (controllers, focus nodes), and those mirror lifted state.
 3. **Deterministic UI.** `build` is a pure function of props and inherited values. No `DateTime.now()`, `Random`, globals, or I/O. Presentational widgets take values and callbacks. Only connector widgets touch the state library.
 
+4. **No `var`.** Declarations are `final` or `const`. A variable that really has to be reassigned gets an explicit type (`int count = 0;`), never `var`. This applies in every file, test, and snippet.
+
 If any skill's guidance seems to conflict with these, these win. For example, never fix a performance problem by moving state back into a `StatefulWidget`. Narrow the subscription instead.
 
 ## Skill loading

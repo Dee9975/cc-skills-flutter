@@ -55,7 +55,7 @@ After an `await` inside a state owner, check `ref.mounted` (Riverpod 3) or `isCl
 
 ```dart
 Stream<int> countdown(int from) async* {
-  for (var i = from; i >= 0; i--) {
+  for (int i = from; i >= 0; i--) {
     yield i;
     await Future<void>.delayed(const Duration(seconds: 1));
   }

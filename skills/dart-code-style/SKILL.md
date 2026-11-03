@@ -1,6 +1,6 @@
 ---
 name: dart-code-style
-description: "Dart code style and naming conventions from Effective Dart — dart format (tall style), lowerCamelCase/UpperCamelCase/snake_case rules, file and library naming, imports ordering, final vs var vs const, type annotations, doc comments (///), private members, getters, cascades, collection literals, and readable control flow. Use when writing or reviewing Dart/Flutter code, naming things, or settling style questions. Analyzer configuration lives in dart-lint."
+description: "Dart code style and naming conventions from Effective Dart — dart format (tall style), lowerCamelCase/UpperCamelCase/snake_case rules, file and library naming, imports ordering, no var (final, const, or an explicit type for mutable variables), type annotations, doc comments (///), private members, getters, cascades, collection literals, and readable control flow. Use when writing or reviewing Dart/Flutter code, naming things, or settling style questions. Analyzer configuration lives in dart-lint."
 license: MIT
 metadata:
   author: Matiss Kalnins
@@ -31,8 +31,32 @@ metadata:
 
 ## Variables and types
 
-- `final` by default; `var` only when you reassign; `const` for compile-time constants and constant widget constructors.
-- Annotate public API types (fields, return types, parameters). Let inference handle obvious locals: `final users = <User>[];`, not `final List<User> users = <User>[];`.
+- **Never use `var`.** Every declaration is one of:
+  - `const`: compile-time constants and constant widget constructors.
+  - `final`: the default for everything that's never reassigned. The type may be inferred: `final users = <User>[];`.
+  - **An explicit type**, only when the variable genuinely has to be reassigned: `int retries = 0;`, `String? cursor;`, `late Duration elapsed;`. The written type marks the variable as mutable on purpose, so a reader sees it immediately.
+- This applies everywhere `var` could appear:
+
+```dart
+// Bad
+var count = 0;
+var name = user.name;
+for (var i = 0; i < n; i++) {}
+for (var item in items) {}
+var (lat, lng) = parse(input);
+var _cache = <String, User>{};
+
+// Good
+int count = 0;                       // reassigned below → explicit type
+final name = user.name;              // never reassigned → final
+for (int i = 0; i < n; i++) {}       // loop counter mutates → explicit type
+for (final item in items) {}
+final (lat, lng) = parse(input);
+final _cache = <String, User>{};     // a final reference; contents still need to be unmodifiable (see Immutability)
+```
+
+- Reaching for a mutable typed variable is a signal to reconsider. Most reassignment can become a `final` computed with an expression: a `switch` expression, `fold`, a collection literal, or a helper function.
+- Annotate public API types (fields, return types, parameters). Let inference handle obvious `final` locals: `final users = <User>[];`, not `final List<User> users = <User>[];`.
 - Never write `dynamic` unless you mean "any type, checked at runtime". Prefer `Object?` when you just mean "anything".
 - Don't annotate initializing formals: `User(this.name);`.
 - Use `required` named parameters for more than two or three arguments, or for any boolean: `Button(onPressed: ..., isPrimary: true)`.
@@ -95,6 +119,7 @@ Order: `dart:` → `package:` → relative, each group alphabetized, separated b
 
 - [ ] `dart format --set-exit-if-changed .` passes
 - [ ] Names follow the table above; no `SCREAMING_CAPS`, no `get` prefix
-- [ ] `final`/`const` used wherever possible; no stray `dynamic`
+- [ ] No `var` anywhere; `final`/`const` by default; mutable variables have an explicit type
+- [ ] No stray `dynamic`
 - [ ] Classes immutable: `final` fields, unmodifiable collections, no setters
 - [ ] Public API has `///` docs and explicit types
