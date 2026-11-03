@@ -61,7 +61,7 @@ Anything over ~4ms on the UI isolate (parsing large JSON, filtering big lists, i
 
 - Run `flutter build apk --analyze-size` (or `appbundle`/`ios`) and open the result in DevTools → App Size.
 - Remove unused packages and assets. Compress images. Use `--split-debug-info` + `--obfuscate` for release builds.
-- On web, use deferred imports (`import '...' deferred as feature;`) to split rarely used features into separate bundles.
+- On web, use deferred imports (`import "..." deferred as feature;`) to split rarely used features into separate bundles.
 
 ## Memory
 

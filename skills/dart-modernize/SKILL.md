@@ -38,13 +38,13 @@ Use records for lightweight, local multi-value returns. Use a class once the sha
 
 ```dart
 String describe(Object shape) => switch (shape) {
-  Circle(radius: final r) when r > 10 => 'big circle',
-  Circle() => 'circle',
-  Square(:final side) => 'square $side',
-  _ => 'unknown',
+  Circle(radius: final r) when r > 10 => "big circle",
+  Circle() => "circle",
+  Square(:final side) => "square $side",
+  _ => "unknown",
 };
 
-if (json case {'name': String name, 'age': int age}) {
+if (json case {"name": String name, "age": int age}) {
   return User(name, age);   // validated + typed in one step
 }
 ```
@@ -92,7 +92,7 @@ Use them for IDs and units so you can't mix them up. They're erased at runtime, 
 - Wildcards: `onTap: (_, _) {}` and `final (_, second) = pair;`
 - Digit separators: `const maxBytes = 10_000_000;`
 - Dot shorthands (3.10+): `mainAxisAlignment: .center`, `padding: .all(8)`, `final List<int> xs = .empty();` Use them where the context type makes the meaning obvious.
-- Null-aware elements: `[?maybeWidget]`, `{'k': ?maybeValue}`.
+- Null-aware elements: `[?maybeWidget]`, `{"k": ?maybeValue}`.
 
 ## Migrating legacy code
 

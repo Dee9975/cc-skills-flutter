@@ -23,14 +23,14 @@ Local variables and parameters promote after a null check:
 ```dart
 // A guard clause promotes the variable for the rest of the function
 String greet(String? name) {
-  if (name == null) return 'Hello, stranger';
-  return 'Hello, ${name.toUpperCase()}'; // promoted to String
+  if (name == null) return "Hello, stranger";
+  return "Hello, ${name.toUpperCase()}"; // promoted to String
 }
 
 // Pattern matching expresses both outcomes without promotion rules
 String greet2(String? name) => switch (name) {
-      final n? => 'Hello, ${n.toUpperCase()}',
-      null => 'Hello, stranger',
+      final n? => "Hello, ${n.toUpperCase()}",
+      null => "Hello, stranger",
     };
 ```
 
@@ -64,8 +64,8 @@ if (widget.user case final user?) {
 
 ```dart
 final headers = {
-  'Accept': 'application/json',
-  'Authorization': ?token, // Dart 3.8+: entry omitted when token is null
+  "Accept": "application/json",
+  "Authorization": ?token, // Dart 3.8+: entry omitted when token is null
 };
 ```
 

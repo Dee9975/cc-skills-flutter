@@ -27,13 +27,13 @@ Most native features (camera, location, biometrics, notifications, sharing) alre
 
 ```dart
 // pigeons/battery_api.dart  (input file, not shipped)
-import 'package:pigeon/pigeon.dart';
+import "package:pigeon/pigeon.dart";
 
 @ConfigurePigeon(PigeonOptions(
-  dartOut: 'lib/src/battery_api.g.dart',
-  kotlinOut: 'android/app/src/main/kotlin/com/example/app/BatteryApi.g.kt',
-  kotlinOptions: KotlinOptions(package: 'com.example.app'),
-  swiftOut: 'ios/Runner/BatteryApi.g.swift',
+  dartOut: "lib/src/battery_api.g.dart",
+  kotlinOut: "android/app/src/main/kotlin/com/example/app/BatteryApi.g.kt",
+  kotlinOptions: KotlinOptions(package: "com.example.app"),
+  swiftOut: "ios/Runner/BatteryApi.g.swift",
 ))
 class BatteryInfo {
   BatteryInfo({required this.level, required this.isCharging});
@@ -83,11 +83,11 @@ Dart side: `final info = await BatteryApi().getBatteryInfo();`. Wrap it in a rep
 ## Raw MethodChannel (when Pigeon is overkill)
 
 ```dart
-const _channel = MethodChannel('com.example.app/clipboard');
+const _channel = MethodChannel("com.example.app/clipboard");
 
 Future<String?> readRich() async {
   try {
-    return await _channel.invokeMethod<String>('readRich');
+    return await _channel.invokeMethod<String>("readRich");
   } on PlatformException catch (e) {
     throw ClipboardFailure(e.code, e.message);
   } on MissingPluginException {
@@ -113,9 +113,9 @@ Use reverse-domain channel names. On the native side, return `result.error(code,
 ## FFI
 
 ```dart
-import 'dart:ffi';
-final lib = DynamicLibrary.open('libnative.so');   // Platform-specific loading
-final add = lib.lookupFunction<Int32 Function(Int32, Int32), int Function(int, int)>('add');
+import "dart:ffi";
+final lib = DynamicLibrary.open("libnative.so");   // Platform-specific loading
+final add = lib.lookupFunction<Int32 Function(Int32, Int32), int Function(int, int)>("add");
 ```
 
 - Generate bindings with `ffigen` from C headers, instead of hand-writing signatures.
@@ -130,9 +130,9 @@ TestWidgetsFlutterBinding.ensureInitialized();
 setUp(() {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
-        const MethodChannel('com.example.app/clipboard'),
+        const MethodChannel("com.example.app/clipboard"),
         (call) async => switch (call.method) {
-          'readRich' => '<b>hi</b>',
+          "readRich" => "<b>hi</b>",
           _ => null,
         },
       );

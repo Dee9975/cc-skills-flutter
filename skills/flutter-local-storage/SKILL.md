@@ -26,14 +26,14 @@ Check what the project already uses. Some packages lose maintenance (the origina
 ```dart
 // Async API: always reads from the platform, safe across isolates
 final prefs = SharedPreferencesAsync();
-await prefs.setBool('onboarded', true);
-final onboarded = await prefs.getBool('onboarded') ?? false;
+await prefs.setBool("onboarded", true);
+final onboarded = await prefs.getBool("onboarded") ?? false;
 
 // Cached API: synchronous reads after one async create (good for theme at startup)
 final cached = await SharedPreferencesWithCache.create(
-  cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {'themeMode', 'locale'}),
+  cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {"themeMode", "locale"}),
 );
-final mode = cached.getString('themeMode');
+final mode = cached.getString("themeMode");
 ```
 
 - Prefer these over the legacy `SharedPreferences.getInstance()` in new code.
@@ -44,8 +44,8 @@ final mode = cached.getString('themeMode');
 
 ```dart
 const storage = FlutterSecureStorage();
-await storage.write(key: 'refresh_token', value: token);
-final token = await storage.read(key: 'refresh_token');
+await storage.write(key: "refresh_token", value: token);
+final token = await storage.read(key: "refresh_token");
 ```
 
 - On iOS, Keychain items **survive app uninstall**. On first launch, clear stale credentials (check a flag in `shared_preferences`).
@@ -63,7 +63,7 @@ class Todos extends Table {
 
 @DriftDatabase(tables: [Todos])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase([QueryExecutor? e]) : super(e ?? driftDatabase(name: 'app'));
+  AppDatabase([QueryExecutor? e]) : super(e ?? driftDatabase(name: "app"));
 
   @override
   int get schemaVersion => 2;

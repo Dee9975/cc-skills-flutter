@@ -59,7 +59,7 @@ integration_test/
 
 ## Environments and flavors
 
-- Keep per-environment config in JSON files and pass it in at build time: `flutter run --dart-define-from-file=config/dev.json`. Read values with `const apiUrl = String.fromEnvironment('API_URL');`.
+- Keep per-environment config in JSON files and pass it in at build time: `flutter run --dart-define-from-file=config/dev.json`. Read values with `const apiUrl = String.fromEnvironment("API_URL");`.
 - Use native flavors (`--flavor dev`; Android `productFlavors`, iOS schemes) when environments need different bundle IDs, icons, or Firebase configs.
 - Never commit secrets. Note that `--dart-define` values are compiled into the binary and can be extracted, so don't treat them as secret.
 

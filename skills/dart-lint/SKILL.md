@@ -24,6 +24,7 @@ analyzer:
     avoid_equals_and_hash_code_on_mutable_classes: error
     prefer_final_fields: error
     prefer_final_locals: error
+    prefer_double_quotes: error
     prefer_final_in_for_each: error
     unawaited_futures: error
     missing_required_param: error
@@ -54,7 +55,8 @@ linter:
     prefer_if_null_operators: true       # `x ?? y`, not `x == null ? y : x`
     prefer_final_in_for_each: true
     prefer_final_locals: true
-    prefer_single_quotes: true
+    prefer_double_quotes: true           # always "…"; single quotes only when the string contains a double quote
+    prefer_single_quotes: false          # conflicts with prefer_double_quotes; very_good_analysis enables it
     sort_child_properties_last: true
     unawaited_futures: true
     unnecessary_await_in_return: true
@@ -81,6 +83,14 @@ The project rule is: never use `var`. Use `final`/`const`, or an explicit type w
 
 Agents writing code in this style must never emit `var`, even in tests, examples, or throwaway snippets.
 
+### Enforcing double quotes
+
+The project rule is: string literals always use double quotes (`"hello"`, `import "package:x/x.dart";`, `part "user.g.dart";`), never single quotes. `prefer_double_quotes` as an **error** enforces it, and `dart fix --apply` converts existing code in one pass.
+
+- The lint's one exception is a string that itself contains a double quote: `'say "hi"'` is allowed, so you don't have to escape. That's the only place a single quote may appear.
+- Interpolated expressions use double quotes too: `"${json["email"]}"`.
+- Include files that set `prefer_single_quotes: true` (such as `very_good_analysis`) must be overridden with `prefer_single_quotes: false`, as above.
+
 ### Enforcing pattern matching over if/else
 
 The project rule is: no `else`/`else if`. Use `switch`, `if case`, or guard clauses instead (see `dart-code-style`). Exhaustiveness is checked by the compiler for sealed classes, enums, and `bool`. `exhaustive_cases`, `no_default_cases`, and `prefer_if_null_operators` cover the related lints. No lint bans `else`, so add a CI check:
@@ -96,7 +106,7 @@ The project rule is: no `else`/`else if`. Use `switch`, `if case`, or guard clau
 - **Rule sets**: `lints/core` (minimal) < `lints/recommended` < `flutter_lints` (recommended + Flutter rules) < `very_good_analysis` (strict and opinionated). For a new app, `flutter_lints` plus the extras above is a good balance. Use `very_good_analysis` if the team wants maximum strictness.
 - The `strict-*` language modes catch a lot of real bugs. Enable them on new projects. On existing projects, enable them one at a time and fix what turns up.
 - Disable a rule from an included set with `rule_name: false` under `linter: rules:`. That needs the map form (`rule: true/false`) used above, rather than a list.
-- Check the [linter rules index](https://dart.dev/tools/linter-rules) before adding rules, since some conflict (e.g. `prefer_double_quotes` vs `prefer_single_quotes`) or are deprecated.
+- Check the [linter rules index](https://dart.dev/tools/linter-rules) before adding rules, since some conflict (e.g. `prefer_double_quotes` vs `prefer_single_quotes`: this project uses double quotes) or are deprecated.
 
 ## Running
 
@@ -111,7 +121,7 @@ dart format --set-exit-if-changed . # CI formatting gate
 
 ```dart
 // ignore: avoid_dynamic_calls — JSON from untyped legacy plugin, validated below
-final v = payload['value'];
+final v = payload["value"];
 
 // ignore_for_file: public_member_api_docs
 ```

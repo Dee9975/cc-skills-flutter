@@ -23,7 +23,7 @@ Dio createDio({required String baseUrl, required TokenStore tokens}) {
     baseUrl: baseUrl,
     connectTimeout: const Duration(seconds: 10),
     receiveTimeout: const Duration(seconds: 20),
-    headers: {'Accept': 'application/json'},
+    headers: {"Accept": "application/json"},
   ));
   dio.interceptors.addAll([
     AuthInterceptor(tokens, dio),
@@ -47,19 +47,19 @@ class AuthInterceptor extends QueuedInterceptor {   // queues requests while ref
   @override
   Future<void> onRequest(RequestOptions o, RequestInterceptorHandler h) async {
     final token = await _tokens.access();
-    if (token case final t?) o.headers['Authorization'] = 'Bearer $t';
+    if (token case final t?) o.headers["Authorization"] = "Bearer $t";
     h.next(o);
   }
 
   @override
   Future<void> onError(DioException e, ErrorInterceptorHandler h) async {
-    if (e.response?.statusCode != 401 || e.requestOptions.extra['retried'] == true) {
+    if (e.response?.statusCode != 401 || e.requestOptions.extra["retried"] == true) {
       return h.next(e);
     }
     try {
       await _tokens.refresh();   // must use a separate Dio without this interceptor
-      final retry = e.requestOptions..extra['retried'] = true;
-      retry.headers['Authorization'] = 'Bearer ${await _tokens.access()}';
+      final retry = e.requestOptions..extra["retried"] = true;
+      retry.headers["Authorization"] = "Bearer ${await _tokens.access()}";
       h.resolve(await _dio.fetch(retry));
     } catch (_) {
       await _tokens.clear();     // forces logout via auth state
@@ -85,7 +85,7 @@ AppFailure mapDioError(DioException e) => switch (e.type) {
   DioExceptionType.badResponse => switch (e.response?.statusCode) {
       401 => const Unauthorized(),
       404 => const NotFound(),
-      final code? when code >= 500 => const ServerFailure('Server error'),
+      final code? when code >= 500 => const ServerFailure("Server error"),
       _ => ServerFailure(_messageFrom(e.response?.data)),
     },
   DioExceptionType.badCertificate || DioExceptionType.unknown => const UnknownFailure(),
@@ -97,8 +97,8 @@ AppFailure mapDioError(DioException e) => switch (e.type) {
 ```dart
 Future<List<Product>> fetchProducts({int page = 1, CancelToken? cancel}) async {
   final res = await _dio.get<List<dynamic>>(
-    '/products',
-    queryParameters: {'page': page, 'limit': 20},
+    "/products",
+    queryParameters: {"page": page, "limit": 20},
     cancelToken: cancel,
   );
   return res.data!.map((j) => Product.fromJson(j as Map<String, dynamic>)).toList();
@@ -113,8 +113,8 @@ Future<List<Product>> fetchProducts({int page = 1, CancelToken? cancel}) async {
 ## Uploads and downloads
 
 ```dart
-await _dio.post('/avatar',
-  data: FormData.fromMap({'file': await MultipartFile.fromFile(path, filename: 'avatar.jpg')}),
+await _dio.post("/avatar",
+  data: FormData.fromMap({"file": await MultipartFile.fromFile(path, filename: "avatar.jpg")}),
   onSendProgress: (sent, total) => progress.value = sent / total,
 );
 await _dio.download(url, savePath, onReceiveProgress: ...);

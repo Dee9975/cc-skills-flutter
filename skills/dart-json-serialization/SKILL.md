@@ -30,20 +30,20 @@ final class User {
   final String? email;
 
   factory User.fromJson(Map<String, dynamic> json) => switch (json) {
-        {'id': String id, 'name': String name} =>
-          User(id: id, name: name, email: json['email'] as String?),
-        _ => throw FormatException('Invalid User JSON', json),
+        {"id": String id, "name": String name} =>
+          User(id: id, name: name, email: json["email"] as String?),
+        _ => throw FormatException("Invalid User JSON", json),
       };
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, if (email != null) 'email': email};
+  Map<String, dynamic> toJson() => {"id": id, "name": name, if (email != null) "email": email};
 }
 ```
 
 ## json_serializable
 
 ```dart
-import 'package:json_annotation/json_annotation.dart';
-part 'product.g.dart';
+import "package:json_annotation/json_annotation.dart";
+part "product.g.dart";
 
 @JsonSerializable(fieldRename: FieldRename.snake, explicitToJson: true)
 class Product {
@@ -79,9 +79,9 @@ enum ProductStatus { active, archived, unknown }
 ## freezed 3
 
 ```dart
-import 'package:freezed_annotation/freezed_annotation.dart';
-part 'order.freezed.dart';
-part 'order.g.dart';
+import "package:freezed_annotation/freezed_annotation.dart";
+part "order.freezed.dart";
+part "order.g.dart";
 
 @freezed
 abstract class Order with _$Order {           // freezed 3 requires `abstract` (or `sealed`)
@@ -95,7 +95,7 @@ abstract class Order with _$Order {           // freezed 3 requires `abstract` (
   factory Order.fromJson(Map<String, dynamic> json) => _$OrderFromJson(json);
 }
 
-@Freezed(unionKey: 'type')
+@Freezed(unionKey: "type")
 sealed class Payment with _$Payment {         // union → use `sealed`
   const factory Payment.card({required String last4}) = CardPayment;
   const factory Payment.paypal({required String email}) = PaypalPayment;
@@ -104,8 +104,8 @@ sealed class Payment with _$Payment {         // union → use `sealed`
 
 // usage: native pattern matching (freezed 3 removed .when/.map)
 final label = switch (payment) {
-  CardPayment(:final last4) => 'Card •••• $last4',
-  PaypalPayment(:final email) => 'PayPal $email',
+  CardPayment(:final last4) => "Card •••• $last4",
+  PaypalPayment(:final email) => "PayPal $email",
 };
 ```
 
@@ -113,7 +113,7 @@ final label = switch (payment) {
 
 - `dart run build_runner build -d` once, or `dart run build_runner watch -d` while developing. `-d` is `--delete-conflicting-outputs`.
 - Commit generated files, or don't, but be consistent and make CI match. If they aren't committed, CI must run the build before analyze and test.
-- If the analyzer reports "Undefined name '_$UserFromJson'", check the `part 'x.g.dart';` directive and the file name, then rerun the build.
+- If the analyzer reports "Undefined name '_$UserFromJson'", check the `part "x.g.dart";` directive and the file name, then rerun the build.
 - Exclude generated files from analysis: `analyzer: exclude: ['**/*.g.dart', '**/*.freezed.dart']`.
 
 ## DTOs vs domain models
@@ -123,7 +123,7 @@ For APIs you don't control, keep `ProductDto` (it mirrors the JSON) separate fro
 ## Gotchas
 
 - `jsonDecode` returns `dynamic`. Cast at the boundary with a check (`as Map<String, dynamic>`), and never cast blindly deep inside the app.
-- JSON numbers: `int` fields fail on `1.0`. Accept a `num` and convert (`(json['x'] as num).toInt()`) when the server is inconsistent.
+- JSON numbers: `int` fields fail on `1.0`. Accept a `num` and convert (`(json["x"] as num).toInt()`) when the server is inconsistent.
 - Dates: exchange ISO-8601 strings in UTC (`DateTime.parse`, `toUtc().toIso8601String()`). Convert to local time only for display.
 - Missing vs null: decide whether a missing key is an error, a default (`@Default`, `defaultValue`), or null, and make it explicit.
 - Large responses (over ~100KB): decode in `Isolate.run(() => parse(body))` so frames don't drop.

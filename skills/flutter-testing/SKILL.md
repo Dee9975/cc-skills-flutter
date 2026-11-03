@@ -24,20 +24,20 @@ metadata:
 
 ```dart
 void main() {
-  group('CartState', () {
-    test('total sums item prices', () {
+  group("CartState", () {
+    test("total sums item prices", () {
       final cart = const CartState().add(item(price: 300)).add(item(price: 200));
       expect(cart.total, 500);
     });
 
-    test('remove returns a new state and leaves the original untouched', () {
-      final before = const CartState().add(item(id: 'a'));
-      final after = before.remove('a');
+    test("remove returns a new state and leaves the original untouched", () {
+      final before = const CartState().add(item(id: "a"));
+      final after = before.remove("a");
       expect(after.items, isEmpty);
       expect(before.items, hasLength(1));
     });
 
-    test('items cannot be mutated in place', () {
+    test("items cannot be mutated in place", () {
       final cart = const CartState().add(item());
       expect(() => cart.items.add(item()), throwsUnsupportedError);
     });
@@ -47,7 +47,7 @@ void main() {
 
 State transitions are pure functions on immutable values (see `flutter-state-management`), so most logic tests need no mocks, no `setUp`, and no async.
 
-- Use one behaviour per test, named as a sentence: `'returns cached value when offline'`.
+- Use one behaviour per test, named as a sentence: `"returns cached value when offline"`.
 - Arrange / act / assert. No logic (loops, ifs) inside tests.
 
 ## Fakes and mocks (mocktail)
@@ -69,13 +69,13 @@ verify(() => repo.fetchAll()).called(1);
 ## Async and streams
 
 ```dart
-test('emits progress', () {
+test("emits progress", () {
   expect(uploader.progress, emitsInOrder([0.0, 0.5, 1.0, emitsDone]));
 });
 
-test('debounces', () {
+test("debounces", () {
   fakeAsync((async) {
-    search.query('fl');
+    search.query("fl");
     async.elapse(const Duration(milliseconds: 300));
     expect(api.calls, 1);
   });
@@ -89,14 +89,14 @@ Use `expectLater` when you need to `await` a stream matcher before continuing.
 **Presentational widgets** are deterministic functions of their props, so test them by pumping values and asserting on callbacks. They need no fakes, no providers, and no blocs:
 
 ```dart
-testWidgets('FilterChips reports toggles and renders selection', (tester) async {
+testWidgets("FilterChips reports toggles and renders selection", (tester) async {
   Category? toggled;
   await tester.pumpWidget(MaterialApp(
     home: FilterChips(categories: const [books, music], selected: const {books}, onToggle: (c) => toggled = c),
   ));
 
-  expect(tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'Books')).selected, isTrue);
-  await tester.tap(find.text('Music'));
+  expect(tester.widget<FilterChip>(find.widgetWithText(FilterChip, "Books")).selected, isTrue);
+  await tester.tap(find.text("Music"));
   expect(toggled, music);
 });
 ```
@@ -104,14 +104,14 @@ testWidgets('FilterChips reports toggles and renders selection', (tester) async 
 **Connector widgets** (pages) are tested by overriding the state layer with fixed states:
 
 ```dart
-testWidgets('shows error and retries', (tester) async {
+testWidgets("shows error and retries", (tester) async {
   final repo = FakeProductRepo(failFirst: true);
   await tester.pumpWidget(MaterialApp(home: ProductsPage(repo: repo)));
 
   await tester.pump();                          // let the future resolve
-  expect(find.text('Something went wrong'), findsOneWidget);
+  expect(find.text("Something went wrong"), findsOneWidget);
 
-  await tester.tap(find.widgetWithText(FilledButton, 'Retry'));
+  await tester.tap(find.widgetWithText(FilledButton, "Retry"));
   await tester.pumpAndSettle();
   expect(find.byType(ProductCard), findsNWidgets(2));
 });
@@ -127,9 +127,9 @@ testWidgets('shows error and retries', (tester) async {
 ## Golden tests
 
 ```dart
-testWidgets('product card golden', (tester) async {
+testWidgets("product card golden", (tester) async {
   await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: const ProductCard(product: sample)));
-  await expectLater(find.byType(ProductCard), matchesGoldenFile('goldens/product_card_light.png'));
+  await expectLater(find.byType(ProductCard), matchesGoldenFile("goldens/product_card_light.png"));
 });
 ```
 
@@ -143,7 +143,7 @@ testWidgets('product card golden', (tester) async {
 // integration_test/checkout_test.dart
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('user can check out', (tester) async {
+  testWidgets("user can check out", (tester) async {
     app.main();
     await tester.pumpAndSettle();
     // ...

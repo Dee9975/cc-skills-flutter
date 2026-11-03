@@ -121,9 +121,9 @@ Form values and validation errors are lifted state. Validation is a pure functio
 @freezed
 abstract class SignUpForm with _$SignUpForm {
   const SignUpForm._();
-  const factory SignUpForm({@Default('') String email, @Default(false) bool submitted}) = _SignUpForm;
-  String? get emailError => switch ((submitted, email.contains('@'))) {
-        (true, false) => 'Enter a valid email',
+  const factory SignUpForm({@Default("") String email, @Default(false) bool submitted}) = _SignUpForm;
+  String? get emailError => switch ((submitted, email.contains("@"))) {
+        (true, false) => "Enter a valid email",
         _ => null,
       };
 }
@@ -134,7 +134,7 @@ TextField(
   onChanged: notifier.emailChanged,
   decoration: InputDecoration(errorText: form.emailError),
 );
-FilledButton(onPressed: notifier.submit, child: const Text('Sign up'));
+FilledButton(onPressed: notifier.submit, child: const Text("Sign up"));
 ```
 
 Don't keep the truth in `Form`/`GlobalKey<FormState>`/`validator:`, since those store validation state inside the widget tree.

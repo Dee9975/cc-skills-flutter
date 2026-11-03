@@ -22,7 +22,7 @@ class ApiException implements Exception {
   final int statusCode;
   final String message;
   @override
-  String toString() => 'ApiException($statusCode): $message';
+  String toString() => "ApiException($statusCode): $message";
 }
 
 state = const LoadState.loading();       // loading is part of immutable state, not a mutable flag
@@ -31,7 +31,7 @@ try {
 } on SocketException {
   state = const LoadState.offline();
 } on ApiException catch (e, st) {
-  log.warning('API failed', e, st);
+  log.warning("API failed", e, st);
   state = LoadState.failed(e.message);
 }
 ```
@@ -39,7 +39,7 @@ try {
 - Catch specific types with `on`. A bare `catch (e)` is fine only at a top-level boundary that logs and reports.
 - **Never write an empty catch block.** If ignoring an error is genuinely correct, add a comment explaining why.
 - Use `rethrow` (not `throw e`) to keep the stack trace. To throw a different error while keeping the original trace, use `Error.throwWithStackTrace(MyException(...), st)`.
-- Only throw `Exception`/`Error` subtypes. Never `throw 'string'`.
+- Only throw `Exception`/`Error` subtypes. Never `throw "string"`.
 
 ## Map errors at boundaries
 

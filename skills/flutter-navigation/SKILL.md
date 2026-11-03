@@ -19,17 +19,17 @@ metadata:
 
 ```dart
 final router = GoRouter(
-  initialLocation: '/',
+  initialLocation: "/",
   routes: [
     GoRoute(
-      path: '/',
+      path: "/",
       builder: (context, state) => const HomePage(),
       routes: [
         GoRoute(
-          path: 'products/:id',                      // → /products/42
+          path: "products/:id",                      // → /products/42
           builder: (context, state) => ProductPage(
-            id: state.pathParameters['id']!,
-            tab: state.uri.queryParameters['tab'],   // → /products/42?tab=reviews
+            id: state.pathParameters["id"]!,
+            tab: state.uri.queryParameters["tab"],   // → /products/42?tab=reviews
           ),
         ),
       ],
@@ -40,7 +40,7 @@ final router = GoRouter(
 MaterialApp.router(routerConfig: router);
 ```
 
-- `context.go('/products/42')` **replaces** the stack so it matches the URL hierarchy. `context.push('/products/42')` **adds** a page on top, and can return a result: `final picked = await context.push<Color>('/picker');`
+- `context.go("/products/42")` **replaces** the stack so it matches the URL hierarchy. `context.push("/products/42")` **adds** a page on top, and can return a result: `final picked = await context.push<Color>("/picker");`
 - Prefer `go` for primary navigation, and `push` for flows that return a value or modal-like detail pages.
 - Pass IDs in the path, not whole objects through `extra`. `extra` doesn't survive deep links, web refresh, or state restoration.
 - Create the `GoRouter` once (a top-level final, or a provider), never inside `build`.
@@ -51,10 +51,10 @@ MaterialApp.router(routerConfig: router);
 GoRouter(
   refreshListenable: authNotifier,           // re-run redirect when auth changes
   redirect: (context, state) {
-    final loggingIn = state.matchedLocation == '/login';
+    final loggingIn = state.matchedLocation == "/login";
     return switch ((authNotifier.isLoggedIn, loggingIn)) {
-      (false, false) => '/login?from=${Uri.encodeComponent(state.uri.toString())}',
-      (true, true) => state.uri.queryParameters['from'] ?? '/',
+      (false, false) => "/login?from=${Uri.encodeComponent(state.uri.toString())}",
+      (true, true) => state.uri.queryParameters["from"] ?? "/",
       _ => null,                              // no redirect
     };
   },
@@ -70,8 +70,8 @@ Keep `redirect` synchronous and cheap. Resolve the auth state before the router 
 StatefulShellRoute.indexedStack(
   builder: (context, state, shell) => ScaffoldWithNavBar(shell: shell),
   branches: [
-    StatefulShellBranch(routes: [GoRoute(path: '/feed', builder: ...)]),
-    StatefulShellBranch(routes: [GoRoute(path: '/profile', builder: ...)]),
+    StatefulShellBranch(routes: [GoRoute(path: "/feed", builder: ...)]),
+    StatefulShellBranch(routes: [GoRoute(path: "/profile", builder: ...)]),
   ],
 );
 // in the nav bar:
@@ -82,7 +82,7 @@ Use `ShellRoute` when you only need a shared scaffold and don't need to keep sep
 
 ## Typed routes
 
-For larger apps, use `go_router_builder` (`@TypedGoRoute`) so `ProductRoute(id: '42').go(context)` is checked at compile time instead of using string paths.
+For larger apps, use `go_router_builder` (`@TypedGoRoute`) so `ProductRoute(id: "42").go(context)` is checked at compile time instead of using string paths.
 
 ## Deep links
 

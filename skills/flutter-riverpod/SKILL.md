@@ -28,7 +28,7 @@ dev_dependencies:
 ## Providers
 
 ```dart
-part 'products.g.dart';
+part "products.g.dart";
 
 // Functional: derived/computed or simple fetches (read-only)
 @riverpod
@@ -91,7 +91,7 @@ class ProductsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(productListProvider, (_, next) {
       if (next case AsyncError(:final error)) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$error')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("$error")));
       }
     });
 
@@ -116,7 +116,7 @@ class ProductsPage extends ConsumerWidget {
 ## Testing
 
 ```dart
-test('cart adds items', () {
+test("cart adds items", () {
   final container = ProviderContainer.test(
     overrides: [productRepositoryProvider.overrideWithValue(FakeRepo())],
   );
@@ -124,7 +124,7 @@ test('cart adds items', () {
   expect(container.read(cartProvider), [item]);
 });
 
-testWidgets('shows products', (tester) async {
+testWidgets("shows products", (tester) async {
   await tester.pumpWidget(ProviderScope(
     overrides: [productListProvider.overrideWith(() => FakeProductList())],
     child: const MaterialApp(home: ProductsPage()),

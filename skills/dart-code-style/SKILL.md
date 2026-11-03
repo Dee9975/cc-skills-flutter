@@ -1,6 +1,6 @@
 ---
 name: dart-code-style
-description: "Dart code style and naming conventions from Effective Dart — dart format (tall style), lowerCamelCase/UpperCamelCase/snake_case rules, file and library naming, imports ordering, no var (final, const, or an explicit type for mutable variables), type annotations, doc comments (///), private members, getters, cascades, collection literals, and control flow with switch expressions, if-case, and guard clauses instead of if/else chains. Use when writing or reviewing Dart/Flutter code, naming things, or settling style questions. Analyzer configuration lives in dart-lint."
+description: "Dart code style and naming conventions from Effective Dart — dart format (tall style), lowerCamelCase/UpperCamelCase/snake_case rules, file and library naming, imports ordering, double-quoted strings only, no var (final, const, or an explicit type for mutable variables), type annotations, doc comments (///), private members, getters, cascades, collection literals, and control flow with switch expressions, if-case, and guard clauses instead of if/else chains. Use when writing or reviewing Dart/Flutter code, naming things, or settling style questions. Analyzer configuration lives in dart-lint."
 license: MIT
 metadata:
   author: Matiss Kalnins
@@ -61,6 +61,13 @@ final _cache = <String, User>{};     // a final reference; contents still need t
 - Don't annotate initializing formals: `User(this.name);`.
 - Use `required` named parameters for more than two or three arguments, or for any boolean: `Button(onPressed: ..., isPrimary: true)`.
 
+## Strings
+
+- **Always use double quotes**, never single quotes: `"Hello, $name"`, `import "package:flutter/material.dart";`, `part "user.g.dart";`, map keys `json["id"]`. This is enforced by `prefer_double_quotes` (see `dart-lint`).
+- The only exception is a literal that contains a double quote itself: `'He said "no"'`. Prefer a triple-quoted string when it's long.
+- Use interpolation, not concatenation: `"Total: ${items.length}"`, and `$name` without braces for simple identifiers.
+- Use raw strings for regexes and paths with backslashes: `r"\d+"`.
+
 ## Idioms
 
 ```dart
@@ -81,7 +88,7 @@ final paint = Paint()
 int get count => _items.length;
 
 // Interpolation, not concatenation
-'Hello, $name! You have ${items.length} items.'
+"Hello, $name! You have ${items.length} items."
 ```
 
 - Use `isEmpty` / `isNotEmpty`, not `length == 0`.
@@ -108,19 +115,19 @@ int get count => _items.length;
 // Bad
 String label(Order o) {
   if (o.status == Status.paid) {
-    return 'Paid';
+    return "Paid";
   } else if (o.status == Status.shipped && o.trackingId != null) {
-    return 'Shipped (${o.trackingId})';
+    return "Shipped (${o.trackingId})";
   } else {
-    return 'Pending';
+    return "Pending";
   }
 }
 
 // Good
 String label(Order o) => switch (o) {
-      Order(status: Status.paid) => 'Paid',
-      Order(status: Status.shipped, :final trackingId?) => 'Shipped ($trackingId)',
-      _ => 'Pending',
+      Order(status: Status.paid) => "Paid",
+      Order(status: Status.shipped, :final trackingId?) => "Shipped ($trackingId)",
+      _ => "Pending",
     };
 
 // Bad
@@ -181,6 +188,7 @@ Order: `dart:` → `package:` → relative, each group alphabetized, separated b
 - [ ] No `var` anywhere; `final`/`const` by default; mutable variables have an explicit type
 - [ ] No `else`/`else if`: switch expressions/statements, `if case`, or guard clauses instead
 - [ ] Switches over sealed/enum types are exhaustive without `_`/`default`
+- [ ] Double-quoted strings only
 - [ ] No stray `dynamic`
 - [ ] Classes immutable: `final` fields, unmodifiable collections, no setters
 - [ ] Public API has `///` docs and explicit types

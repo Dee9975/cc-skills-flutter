@@ -56,7 +56,7 @@ MaterialApp.router(
 final colors = Theme.of(context).colorScheme;
 final text = Theme.of(context).textTheme;
 
-Text('Total', style: text.titleMedium?.copyWith(color: colors.onSurfaceVariant));
+Text("Total", style: text.titleMedium?.copyWith(color: colors.onSurfaceVariant));
 DecoratedBox(decoration: BoxDecoration(color: colors.surfaceContainerHigh));
 ```
 

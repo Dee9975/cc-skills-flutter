@@ -99,7 +99,7 @@ BlocBuilder<SearchBloc, SearchState>(
 BlocListener<AuthBloc, AuthState>(
   listenWhen: (prev, curr) => prev.runtimeType != curr.runtimeType,
   listener: (context, state) {
-    if (state case Unauthenticated()) context.go('/login');
+    if (state case Unauthenticated()) context.go("/login");
   },
   child: ...,
 );
@@ -126,9 +126,9 @@ final count = context.select((CartBloc b) => b.state.items.length);
 
 ```dart
 blocTest<SearchBloc, SearchState>(
-  'emits loading then success',
+  "emits loading then success",
   build: () => SearchBloc(FakeSearchRepository(results: [r1])),
-  act: (bloc) => bloc.add(QueryChanged('flutter')),
+  act: (bloc) => bloc.add(QueryChanged("flutter")),
   wait: const Duration(milliseconds: 300),   // debounce
   expect: () => [const SearchLoading(), SearchSuccess([r1])],
 );

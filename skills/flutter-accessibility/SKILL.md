@@ -15,18 +15,18 @@ Most Material widgets already provide semantics (buttons, text fields, switches)
 
 ```dart
 // Icon-only button: always give a tooltip or semantic label
-IconButton(icon: const Icon(Icons.delete), tooltip: 'Delete item', onPressed: _delete);
+IconButton(icon: const Icon(Icons.delete), tooltip: "Delete item", onPressed: _delete);
 
 // Meaningful image
-Image.asset('assets/chart.png', semanticLabel: 'Sales up 12% this month');
+Image.asset("assets/chart.png", semanticLabel: "Sales up 12% this month");
 
 // Decorative image: hide from screen readers
-const Image(image: AssetImage('assets/divider.png'), excludeFromSemantics: true);
+const Image(image: AssetImage("assets/divider.png"), excludeFromSemantics: true);
 
 // Custom tappable
 Semantics(
   button: true,
-  label: 'Add to favorites',
+  label: "Add to favorites",
   selected: isFavorite,
   child: GestureDetector(onTap: _toggle, child: HeartIcon(filled: isFavorite)),
 );
@@ -67,7 +67,7 @@ Respect `MediaQuery.disableAnimationsOf(context)`: skip or shorten non-essential
 ## Automated checks (widget tests)
 
 ```dart
-testWidgets('checkout meets a11y guidelines', (tester) async {
+testWidgets("checkout meets a11y guidelines", (tester) async {
   final handle = tester.ensureSemantics();
   await tester.pumpWidget(const MaterialApp(home: CheckoutPage()));
 
@@ -76,7 +76,7 @@ testWidgets('checkout meets a11y guidelines', (tester) async {
   await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   await expectLater(tester, meetsGuideline(textContrastGuideline));
 
-  expect(find.bySemanticsLabel('Place order'), findsOneWidget);
+  expect(find.bySemanticsLabel("Place order"), findsOneWidget);
   handle.dispose();
 });
 ```
