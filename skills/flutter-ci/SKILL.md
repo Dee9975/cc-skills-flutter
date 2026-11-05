@@ -4,7 +4,7 @@ description: "CI/CD for Flutter and Dart — GitHub Actions workflows with subos
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You make CI the gatekeeper. Every PR is formatted, analyzed, and tested on a pinned Flutter version, and releases are built by the pipeline, never on a laptop.
@@ -35,7 +35,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: dart run build_runner build -d   # only if generated files aren't committed
+      - run: dart run build_runner build -d   # generated files are gitignored, so always generate
       - run: dart format --output=none --set-exit-if-changed .
       - run: flutter analyze --fatal-infos
       - name: No var declarations
@@ -45,7 +45,7 @@ jobs:
       - name: No try/catch outside Result.guard
         run: |
           ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
-            '\bcatch\b|\bon [A-Z][A-Za-z]*(Exception|Error)\b' lib | grep -v '^lib/core/result/'
+            '\bcatch\b|\bon [A-Z][A-Za-z]*(Exception|Error)\b' lib | grep -v '^lib/src/core/result/'
       - name: No Future callback chaining
         run: |
           ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
@@ -61,11 +61,11 @@ jobs:
       - name: Imports go through barrels
         run: |
           ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
-            '^import "package:[a-z_]+/(core|features/[a-z_]+)/[a-z_]+/' lib test
+            '^import "package:[a-z_]+/src/[a-z_]+/[a-z_]+/' lib test
       - name: No else / else if
         run: |
           ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
-            '\belse\b' lib test
+            '\belse\b' lib test | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//'   # skip comment lines
       - run: flutter test --coverage
       - uses: codecov/codecov-action@v5         # optional
         with: { files: coverage/lcov.info }
@@ -96,10 +96,12 @@ jobs:
           keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
           keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
           EOF
+      - name: Write .env from CI variables
+        run: echo "WEB_API_URL=${{ vars.WEB_API_URL }}" > .env
       - run: |
           flutter build appbundle --release \
             --build-number=${{ github.run_number }} \
-            --dart-define-from-file=config/prod.json \
+            --dart-define-from-file=.env \
             --obfuscate --split-debug-info=build/symbols
       - uses: actions/upload-artifact@v4
         with: { name: aab, path: build/app/outputs/bundle/release/*.aab }
@@ -133,7 +135,7 @@ jobs:
 ## Secrets and config
 
 - Keep keystores, `.p8` keys, `google-services.json` for production, and API tokens in CI secrets.
-- `--dart-define-from-file=config/prod.json` works for non-secret config. Anything compiled into the app can be extracted, so real secrets belong on a backend.
+- Config comes from a `.env` file (gitignored locally, written from CI variables in the pipeline) passed with `--dart-define-from-file=.env` (see `flutter-project-layout`). It's for non-secret config. Anything compiled into the app can be extracted, so real secrets belong on a backend.
 
 ## Speed
 

@@ -4,7 +4,7 @@ description: "Flutter layout and responsive design — the constraints model (co
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You reason about layout through the constraints model, never by trial-and-error wrapping in `Expanded` until the stripes go away.
@@ -19,7 +19,7 @@ A widget can only pick a size within the constraints its parent gives it. Most l
 
 - Children get unbounded constraints on the main axis. A `Text` that's too long overflows ("A RenderFlex overflowed by N pixels").
 - Fix it with `Expanded` (fills the remaining space) or `Flexible` (may shrink, as large as its content), and for text also `overflow: .ellipsis` / `maxLines`.
-- Use `spacing:` (Flutter 3.27+) instead of interleaving `SizedBox`es: `Column(spacing: spacingMd, children: [...])`, using the global spacing constants (see `flutter-theming`).
+- Use `spacing:` (Flutter 3.27+) instead of interleaving `SizedBox`es: `Column(spacing: spaceMD, children: [...])`, using the global `space*` constants (see `flutter-theming`). Fixed gaps between specific children are `const SizedBox(width: spaceMD)`.
 - `mainAxisSize: .min` makes a Column shrink-wrap its children.
 - `Spacer()` is `Expanded(child: SizedBox.shrink())`. Use it to push items apart.
 

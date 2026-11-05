@@ -5,7 +5,7 @@ user-invocable: true
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You route Flutter and Dart work to the right skills. A task rarely belongs to just one skill, so load the primary skill and every secondary skill that applies, all at the start.
@@ -14,19 +14,19 @@ metadata:
 
 1. **Strict immutability.** All models, state, and widgets are deeply immutable: `final` fields, `const` constructors, unmodifiable collections, value equality. Change means replace (`copyWith`), never mutate.
 2. **State is lifted.** Every meaningful value (data, selection, filters, form drafts, expanded flags) has one owner in the state layer, scoped as high as it's meaningful. Widgets don't own state. Only controller leaves hold framework objects (controllers, focus nodes), and those mirror lifted state.
-3. **Deterministic UI.** `build` is a pure function of props and inherited values. No `DateTime.now()`, `Random`, globals, or I/O. Presentational widgets take values and callbacks. Only connector widgets touch the state library.
+3. **Deterministic UI.** `build` is a pure function of props, providers, and inherited values. No `DateTime.now()`, `Random`, globals, or I/O. Screens are layout shells, self-connected components watch one provider each, and rows/sections take values and callbacks (see `flutter-widgets`).
 
 4. **No `var`.** Declarations are `final` or `const`. A variable that really has to be reassigned gets an explicit type (`int count = 0;`), never `var`. This applies in every file, test, and snippet.
-5. **Pattern matching, not if/else.** No `else` or `else if`. Branch with `switch` expressions/statements (on records for multiple conditions), `if (x case pattern)`, or early-return guard clauses. Switches over sealed classes and enums are exhaustive, with no `_`. This includes Riverpod's `AsyncValue`: never `.when`/`.maybeWhen`/`.whenData`/`.map`, always `switch`.
+5. **Pattern matching, not if/else.** No `else` or `else if`. Branch with `switch` expressions/statements (on records for multiple conditions), `if (x case pattern)`, or early-return guard clauses. Switches over sealed classes and enums are exhaustive, with no `_`. Riverpod's `AsyncValue` is always consumed with an error-first `switch` (`AsyncValue(:final Object error)`, `AsyncValue(:final T value)`, `_` for loading), never `.when`/`.maybeWhen`/`.whenData`/`.map`.
 6. **Double quotes.** String literals always use `"…"`, never `'…'` (lint: `prefer_double_quotes`).
-7. **Feature-based architecture.** Each feature in `lib/features/<feature>/` owns its `screens/`, `components/`, `providers/`, `repositories/`, `api/` (Retrofit), and `models/`. Each feature (and `core/`) has a barrel that exports every file in it. All imports go through barrels, never individual files (see `flutter-project-layout`).
-8. **Results, not exceptions.** Everything fallible returns `Result<T>` (`Ok`/`Err` with a sealed `AppFailure`), built with `Result.guard(future)`, the only `try`/`catch` in the app. Riverpod providers turn results into plain `AsyncValue<T>` (see `dart-error-handling`).
+7. **Feature-based architecture.** Shared infrastructure lives in `lib/src/core/`, and each feature in `lib/src/<feature>/` owns its `api/` (Retrofit), `models/`, `repositories/` (repository + its provider file), `providers/`, `screens/`, and `components/`. One central router lives in `core/router/`. Each feature (and `core/`) has a barrel that exports every file in it. All imports go through barrels, never individual files (see `flutter-project-layout`).
+8. **Results, not exceptions.** Everything fallible returns `Result<T>` (`Ok`/`Err` with a sealed `AppFailure`), built with `Result.guard(future)`, the only `try`/`catch` in the app. Providers unwrap results with `switch (result) { Ok(:final value) => value, Err(:final failure) => throw failure }`, so widgets get plain `AsyncValue<T>` (see `dart-error-handling`).
 9. **async/await only.** Never `Future.then`, `.catchError`, `.whenComplete`, or `.onError`. Await every step, and handle failures with `Result.guard` + `switch`.
 10. **Primary constructors for widgets and models.** Widgets: `class const PriceRow({super.key, required final String label}) extends StatelessWidget`. freezed/json_serializable models: `class const Person({required final String name}) with _$Person`, with `IList`/`ISet`/`IMap` collections and an explicit `toJson` (see `dart-json-serialization`).
-11. **Dot shorthands.** Wherever the expected type is known, write enum values, static members, and named constructors with `.`: `mainAxisAlignment: .center`, `padding: const .all(8)`, `case .active:`, `status == .archived` (see `dart-code-style`).
-12. **Auth through Dio interceptors; async singletons through overrides.** Tokens are attached and refreshed only by the shared Dio's `AuthInterceptor` (see `dart-networking`). App-wide values that need async creation are built in `main.dart` and injected with `overrideWithValue`, never as `FutureProvider`s (see `flutter-riverpod`).
+11. **Dot shorthands.** Wherever the expected type is known, write enum values, static members, and named constructors with `.`: `mainAxisAlignment: .center`, `padding: const .all(spaceMD)`, `case .active:`, `status == .archived` (see `dart-code-style`).
+12. **One Dio; auth through interceptors; async singletons through overrides.** The app has one keepAlive Dio in `core/api/`. When the API needs tokens, they're attached and refreshed only by an `AuthInterceptor` on it (see `dart-networking`). App-wide values that need async creation are built in `main.dart` and injected with `overrideWithValue`, never as `FutureProvider`s (see `flutter-riverpod`).
 13. **Keep it simple: small concrete abstractions, no clean-architecture layers.** Retrofit API → one concrete repository → providers. No abstract repositories, `Impl` classes, use cases, data sources, or mappers. No top-level helper functions and no extensions on your own types. Helpers are private methods on the class that owns the data. No speculative abstractions or copy-only model layers. Write the most direct code that works (see `dart-code-style`).
-14. **Theme as constants.** Colors are `static const` on `AppColors`, spacings are global `const double`s, and text styles are `static const` on `AppTheme`, named as in the design file. All of it lives in `core/theme/app_theme.dart`. Widgets use them directly, never `Theme.of(context)` (see `flutter-theming`).
+14. **Theme as constants, with dark mode.** `core/theme/` holds the `AppColors` palette, `AppColorPairs` (a light/dark color per role), `ref.<role>` color getters, global `space*` spacings, `AppTextStyles`, `AppTheme.light`/`.dark` for built-in widgets, and the persisted `DarkTheme` provider. Widgets read `ref.textSecondary`, `AppTextStyles.title3Bold`, and `spaceXL`, never `Theme.of(context)` or raw colors (see `flutter-theming`).
 
 If any skill's guidance seems to conflict with these, these win. For example, never fix a performance problem by moving state back into a `StatefulWidget`. Narrow the subscription instead.
 
@@ -41,7 +41,7 @@ If any skill's guidance seems to conflict with these, these win. For example, ne
 | Routes, deep links, auth redirects | `flutter-navigation` | `flutter-state-management` |
 | Set up or reorganize a project | `flutter-project-layout` | `dart-lint`, `flutter-riverpod` |
 | Add a feature (screens, components, providers, repositories, api) | `flutter-project-layout` | `flutter-riverpod`, `dart-networking`, `dart-json-serialization`, `flutter-widgets` |
-| Colors, text styles, spacings | `flutter-theming` | `flutter-accessibility` |
+| Colors, text styles, spacings, dark mode | `flutter-theming` | `flutter-accessibility` |
 | Screen readers, contrast, tap targets | `flutter-accessibility` | `flutter-theming`, `flutter-testing` |
 | Choose a state approach | `flutter-state-management` | `flutter-riverpod` or `flutter-bloc` |
 | Write Riverpod providers/notifiers | `flutter-riverpod` | `dart-async`, `flutter-testing` |
@@ -54,7 +54,7 @@ If any skill's guidance seems to conflict with these, these win. For example, ne
 | Null-safety errors, `late`, `!` | `dart-null-safety` | `dart-code-style` |
 | Style, naming, formatting | `dart-code-style` | `dart-lint` |
 | Records, patterns, sealed classes, upgrade SDK | `dart-modernize` | `dart-lint` |
-| Write tests (unit/widget/golden/integration) | `flutter-testing` | the skill for the code under test |
+| Write tests (fakes, fixtures, providers, repositories) | `flutter-testing` | the skill for the code under test |
 | Configure analysis_options / lints | `dart-lint` | `dart-code-style` |
 | Add, upgrade, resolve packages | `dart-dependency-management` | — |
 | CI/CD, builds, store releases | `flutter-ci` | `flutter-testing`, `dart-lint` |
@@ -75,7 +75,7 @@ Before choosing, check `pubspec.yaml`:
 - `flutter:` under `dependencies` → Flutter app or package; otherwise pure Dart (CLI/server/package): skip the `flutter-*` UI skills.
 - `environment.sdk` lower bound → which Dart features are allowed (see `dart-modernize`).
 - State libraries (`flutter_riverpod`, `hooks_riverpod`, `flutter_bloc`, `provider`), HTTP (`dio`, `retrofit`, `http`), codegen (`freezed`, `json_serializable`, `retrofit_generator`, `build_runner`) → load the matching skills.
-- `lib/features/*/` → follow the feature layout in `flutter-project-layout` for any new file.
+- `lib/src/*/` → follow the feature layout in `flutter-project-layout` for any new file.
 
 ## Configure mode
 

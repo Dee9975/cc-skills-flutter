@@ -4,7 +4,7 @@ description: "Dart code style and naming conventions from Effective Dart — dar
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You write Dart that reads like the Dart SDK: formatted by `dart format`, named per Effective Dart, with no ceremony the language doesn't need.
@@ -33,7 +33,7 @@ metadata:
 
 - **Never use `var`.** Every declaration is one of:
   - `const`: compile-time constants and constant widget constructors.
-  - `final`: the default for everything that's never reassigned. The type may be inferred: `final users = <User>[];`.
+  - `final`: the default for everything that's never reassigned.
   - **An explicit type**, only when the variable genuinely has to be reassigned: `int retries = 0;`, `String? cursor;`, `late Duration elapsed;`. The written type marks the variable as mutable on purpose, so a reader sees it immediately.
 - This applies everywhere `var` could appear:
 
@@ -48,15 +48,17 @@ var _cache = <String, User>{};
 
 // Good
 int count = 0;                       // reassigned below → explicit type
-final name = user.name;              // never reassigned → final
+final String name = user.name;       // never reassigned → final, with its type
 for (int i = 0; i < n; i++) {}       // loop counter mutates → explicit type
-for (final item in items) {}
-final (lat, lng) = parse(input);
-final _cache = <String, User>{};     // a final reference; contents still need to be unmodifiable (see Immutability)
+for (final TeamStanding team in ordered) {}
+final (double lat, double lng) = parse(input);
 ```
 
 - Reaching for a mutable typed variable is a signal to reconsider. Most reassignment can become a `final` computed with an expression: a `switch` expression, `fold`, a collection literal, or a helper function.
-- Annotate public API types (fields, return types, parameters). Let inference handle obvious `final` locals: `final users = <User>[];`, not `final List<User> users = <User>[];`.
+- **Annotate `final` locals with their type**: `final String fixed = value.toStringAsFixed(3);`, `final Result<PlayerLanding> result = await repo.getPlayer(id);`, `final LeaderCategory category = ref.watch(leadersCategoryProvider);`. There are two exceptions, where the type is already right there or is noisy generated machinery:
+  - `ref.watch`/`ref.read` of a repository or an `AsyncValue`: `final repo = ref.watch(playersRepositoryProvider);`, `final leadersState = ref.watch(leadersProvider);`.
+  - Constructor calls: `final router = GoRouter(...)`, `final response = await _api.getStandings(day);` when the API method name says it.
+- Annotate all public API types (fields, return types, parameters).
 - Never write `dynamic` unless you mean "any type, checked at runtime". Prefer `Object?` when you just mean "anything".
 - Don't annotate initializing formals: `User(this.name);`.
 - Use `required` named parameters for more than two or three arguments, or for any boolean: `Button(onPressed: ..., isPrimary: true)`.
@@ -72,7 +74,7 @@ final _cache = <String, User>{};     // a final reference; contents still need t
 
 ```dart
 // Collection literals, spreads, collection-if/for
-final items = [
+final List<Widget> items = [
   header,
   if (showBanner) banner,
   for (final u in users) UserTile(user: u),
@@ -100,7 +102,35 @@ int get count => _items.length;
 
 **Write the most direct code that does the job. Every helper, layer, and abstraction has to earn its place.**
 
-- **No top-level helper functions, private or public.** Logic that belongs to a type is a method or getter on that class: a private method (`_refresh()`), a private static method (`static AppFailure _fromDio(...)`), or a getter (`failure.userMessage`, `cart.total`). Allowed top-level functions: `main`, Riverpod functional providers (`@riverpod Dio dio(Ref ref)`), and generated code.
+- **No top-level helper functions in `lib/`, private or public.** Logic that belongs to a type is a method or getter on that class: a private method (`_fetchStandings()`), a private static method (`static AppFailure _fromDio(...)`), or a getter (`failure.userMessage`, `gameState.isOngoing`). Allowed top-level functions: `main`, Riverpod functional providers, and generated code. Small top-level helpers in **test files** are fine.
+- **Shared formatting goes in a static-method class** in `core/formatting/`, not in free functions:
+
+```dart
+/// Shared number formats for hockey stats.
+abstract final class StatFormat {
+  /// Fraction as a percentage with one decimal, e.g. `0.1516` as `15.2%`.
+  static String percent(num fraction) {
+    return "${(fraction * 100).toStringAsFixed(1)}%";
+  }
+
+  /// Seconds as `m:ss`, e.g. `1710` as `28:30`.
+  static String minutes(int seconds) {
+    final String secs = (seconds % 60).toString().padLeft(2, "0");
+    return "${seconds ~/ 60}:$secs";
+  }
+
+  /// Adds a leading `+` to positive numbers, e.g. `+23`, `0`, `-4`.
+  static String signed(int value) {
+    return switch (value) {
+      > 0 => "+$value",
+      _ => "$value",
+    };
+  }
+}
+```
+
+- **Top-level constants are fine** for values shared within a feature: `const int leaderboardLimit = 15;`, `const double leaderRankWidth = 28;`, `const Duration liveRefreshInterval = Duration(seconds: 60);`. Put them next to the code that defines their meaning, with a `///` comment.
+- **Local functions are fine** when one function needs a small helper only it uses (the router's `playerDetails` builder).
 - **No extensions on your own types.** Put the method in the class (`CartState.add`, `Result.toAsyncValue`). Use extensions only to add behavior to types you don't own, and only when it's used in several places.
 - **Inline one-off logic.** A two-line expression used once stays where it's used. Extract a private method only when it names a real step (`_login`, `_freshToken`), is reused, or keeps a method readable.
 - **Small, concrete abstractions over layered ones.** The whole data path is Retrofit API → one concrete repository → providers. A repository is the right size of abstraction: it hides the API and returns `Result`s. Abstract repositories with an `Impl`, use cases, data sources, mappers, and one class per operation are not, so don't write them.
@@ -131,16 +161,16 @@ class const CartState({final IList<Item> items = const IListConst([])}) with _$C
 ```dart
 // Bad
 Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start);
-Padding(padding: const EdgeInsets.all(spacingSm));
-BoxDecoration(borderRadius: BorderRadius.all(Radius.circular(spacingSm)), border: Border.all(color: AppColors.border));
-Text(label, style: AppTheme.bodyRegular, textAlign: TextAlign.center);
+Padding(padding: const EdgeInsets.fromLTRB(spaceXL, spaceMD, spaceXL, 0));
+BoxDecoration(borderRadius: BorderRadius.all(Radius.circular(spaceMD)), border: Border.all(color: ref.outline));
+Text(label, style: AppTextStyles.paragraph2, textAlign: TextAlign.center);
 if (status == Status.active) { ... }
 
 // Good
 Column(mainAxisAlignment: .center, crossAxisAlignment: .start);
-Padding(padding: const .all(spacingSm));
-BoxDecoration(borderRadius: .all(.circular(spacingSm)), border: .all(color: AppColors.border));
-Text(label, style: AppTheme.bodyRegular, textAlign: .center);
+Padding(padding: const .fromLTRB(spaceXL, spaceMD, spaceXL, 0));
+BoxDecoration(borderRadius: .all(.circular(spaceMD)), border: .all(color: ref.outline));
+Text(label, style: AppTextStyles.paragraph2, textAlign: .center);
 if (status == .active) { ... }
 ```
 
@@ -148,7 +178,7 @@ Where the shorthand works:
 
 | Position | Example |
 | --- | --- |
-| Arguments | `textAlign: .center`, `fit: .cover`, `fontWeight: .bold`, `padding: const .symmetric(horizontal: spacingMd)` |
+| Arguments | `textAlign: .center`, `fit: .cover`, `fontWeight: .bold`, `padding: const .symmetric(horizontal: spaceXL, vertical: spaceMD)` |
 | Switch cases and patterns | `case .active:`, `.paid => "Paid"`, `Order(status: .shipped)` |
 | The right-hand side of `==` / `!=` | `status == .archived` |
 | Return values and `=>` bodies with a declared return type | `Status parse(String s) => .unknown;` |
@@ -230,14 +260,31 @@ Exhaustiveness:
 
 Order: `dart:` → third-party `package:` → your own app's barrels, each group alphabetized and separated by blank lines.
 
-- Import your own code **only through barrels**, with `package:` imports: `import "package:app/core/core.dart";` and `import "package:app/features/auth/auth.dart";`. Never import an individual file (`package:app/features/auth/models/user.dart`), and never use relative imports (see `flutter-project-layout`).
+- Import your own code **only through barrels**, with `package:` imports: `import "package:app/src/core/core.dart";` and `import "package:app/src/leaders/leaders.dart";`. Never import an individual file (`package:app/src/leaders/models/stat_leader.dart`), and never use relative imports (see `flutter-project-layout`).
 - The only exceptions are `export` lines inside a barrel and `part` directives, which use relative paths.
 
 ## Doc comments
 
-- Use `///` for public API, starting with a single-sentence summary that ends with a period. Reference identifiers in square brackets: `Returns the [User] with [id], or null.`
+- **Document every public class, provider, repository method, API method, enum value with a non-obvious meaning, and model field with a non-obvious format.** For example: `/// Season as yyyyyyyy, e.g. 20262027.`, or `/// Only set once the game has ended.`
+- Use `///` starting with a single-sentence summary that ends with a period. Reference identifiers in square brackets: `Returns the [User] with [id], or null.`
 - Document *why* and *contract*, not what the code obviously does. Skip doc comments on overrides unless behavior differs.
 - Use `//` for implementation notes. Don't leave commented-out code behind.
+
+## Function bodies
+
+- Use `=>` for one-expression members: getters, providers that build one object, short `switch` expressions.
+- Use a block body with `return` once there's a local variable or more than one statement, which includes most `build` methods:
+
+```dart
+@override
+Widget build(BuildContext context, WidgetRef ref) {
+  final String name = "${leader.firstName.value} ${leader.lastName.value}";
+
+  return InkWell(onTap: onTap, child: Text(name, style: AppTextStyles.title3Bold));
+}
+```
+
+- Separate the setup lines from the `return` with a blank line.
 
 ## Immutability (default for every class)
 
@@ -247,6 +294,7 @@ Order: `dart:` → third-party `package:` → your own app's barrels, each group
 - Widgets use primary constructors too: `class const PriceRow({super.key, required final String label}) extends StatelessWidget`. State classes (`_PriceRowState`) have no constructor parameters, so they stay plain classes.
 - No public setters and no mutating methods on models. "Changing" a value returns a new instance (`copyWith`, or a transition method returning the new value).
 - Locals are `final` unless reassigned. Never mutate a collection you received as a parameter. Build a new one.
+- A **local** mutable collection is fine while computing a result inside one function, for example a `Map` filled with `putIfAbsent` when grouping. Convert it with `.toIList()` before it leaves the function.
 - Use records for small immutable value groupings.
 
 ## Class design

@@ -4,7 +4,7 @@ description: "Sound null safety in Dart — nullable vs non-nullable types, flow
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You treat every `!` and every `late` as a claim that must be proven. Nullability belongs in the type system, not in runtime crashes.
@@ -63,7 +63,7 @@ if (widget.user case final user?) {
 | `x!` | assert non-null; throws at runtime if null |
 
 ```dart
-final headers = {
+final Map<String, String> headers = {
   "Accept": "application/json",
   "Authorization": ?token, // Dart 3.8+: entry omitted when token is null
 };

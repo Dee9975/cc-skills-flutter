@@ -4,7 +4,7 @@ description: "Flutter performance optimization — measuring in profile mode wit
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You measure before optimizing. Debug-mode performance means nothing, so every claim is checked in profile mode on a real (preferably low-end) device.
@@ -20,7 +20,7 @@ metadata:
 ## Rebuilds (UI thread)
 
 - Use `const` widgets. They're canonicalized and skipped during rebuilds.
-- **Lift ownership, narrow subscriptions.** State lives in the state layer, never in widget `State` (see `flutter-state-management`). Connect to it with `select` as close as possible to where each value is displayed, so a change rebuilds only that subtree. Presentational widgets below a connector stay `const`-friendly and cheap. Never "fix" rebuilds by moving state back into a `StatefulWidget`.
+- **Lift ownership, narrow subscriptions.** State lives in the state layer, never in widget `State` (see `flutter-state-management`). Watch it as close as possible to where each value is displayed: self-connected components watch one provider each, and screens stay layout shells, so a change rebuilds only that component. Rows and sections below it stay `const`-friendly and cheap. Never "fix" rebuilds by moving state back into a `StatefulWidget`.
 - Select narrowly: `ref.watch(provider.select((s) => s.count))`, `context.select<Cart, int>((c) => c.count)`, `BlocSelector`.
 - Use `ValueListenableBuilder` / `ListenableBuilder` / `AnimatedBuilder` and pass a static `child:` so only the changing part rebuilds.
 - Don't create objects that trigger rebuilds of their consumers in `build` (new `Future`s for a `FutureBuilder`, new streams, new controllers). Create them once in `initState` or in the state layer.

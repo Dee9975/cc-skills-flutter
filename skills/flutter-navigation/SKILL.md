@@ -4,7 +4,7 @@ description: "Flutter navigation and routing — Navigator 1.0 (push/pop, return
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You make every screen addressable by URL. Navigation state is derived from app state (auth, onboarding), not scattered imperatively through button handlers.
@@ -15,36 +15,86 @@ metadata:
 - **Anything else**: use **go_router** (the Flutter team's package). It handles deep links, web URLs, redirects, and nested navigation through the Router API.
 - Use `auto_route` only if the project already does.
 
-## go_router basics
+## The router (lib/src/core/router/router.dart)
+
+There's one router. It's a keepAlive provider in `core/router/`, which imports every feature barrel. Features don't export route lists.
 
 ```dart
-final router = GoRouter(
-  initialLocation: "/",
-  routes: [
-    GoRoute(
-      path: "/",
-      builder: (context, state) => const HomePage(),
-      routes: [
-        GoRoute(
-          path: "products/:id",                      // → /products/42
-          builder: (context, state) => ProductPage(
-            id: state.pathParameters["id"]!,
-            tab: state.uri.queryParameters["tab"],   // → /products/42?tab=reviews
-          ),
-        ),
-      ],
-    ),
-  ],
-);
+@Riverpod(keepAlive: true)
+GoRouter router(Ref ref) {
+  // Player details exist in more than one tab, so each tab opens them in its
+  // own stack instead of jumping to another tab.
+  Widget playerDetails(BuildContext context, GoRouterState state) {
+    final int playerId = int.tryParse(state.pathParameters["id"] ?? "") ?? 0;
 
-MaterialApp.router(routerConfig: router);
+    return PlayerDetailsScreen(playerId: playerId);
+  }
+
+  final router = GoRouter(
+    initialLocation: "/teams",
+    routes: [
+      // One branch per bottom navigation tab, in the order of the tabs.
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return AppShell(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: "/teams",
+                builder: (context, state) => const TeamsScreen(),
+                routes: [
+                  GoRoute(
+                    path: "team/:abr",
+                    builder: (context, state) {
+                      // `extra` is lost on deep links and web refreshes, so
+                      // fall back to a standing holding only the
+                      // abbreviation from the path.
+                      final TeamStanding standing = switch (state.extra) {
+                        final TeamStanding standing => standing,
+                        _ => TeamStanding(
+                          teamAbbrev: LocalizedName(value: state.pathParameters["abr"] ?? ""),
+                        ),
+                      };
+
+                      return TeamDetailsScreen(standing: standing);
+                    },
+                  ),
+                  GoRoute(path: "player/:id", builder: playerDetails),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: "/leaders",
+                builder: (context, state) => const LeadersScreen(),
+                routes: [GoRoute(path: "player/:id", builder: playerDetails)],
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+  ref.onDispose(router.dispose);
+  return router;
+}
 ```
 
-- `context.go("/products/42")` **replaces** the stack so it matches the URL hierarchy. `context.push("/products/42")` **adds** a page on top, and can return a result: `final picked = await context.push<Color>("/picker");`
-- Prefer `go` for primary navigation, and `push` for flows that return a value or modal-like detail pages.
-- Pass IDs in the path, not whole objects through `extra`. `extra` doesn't survive deep links, web refresh, or state restoration.
-- Create the `GoRouter` once (a keepAlive provider in `core/router/`), never inside `build`.
-- Each feature exports its own `List<RouteBase>` (`authRoutes` in `features/auth/auth_routes.dart`) through its barrel, and the core router spreads them together. Route targets are the feature's `screens/`.
+- **Tabs** are `StatefulShellRoute.indexedStack` branches, so each tab keeps its own stack. Detail screens are nested `GoRoute`s under their tab.
+- **A screen reachable from several tabs** is registered in each tab with a shared builder, written as a local function inside the provider (`playerDetails`). Tapping a player in Leaders then stays in the Leaders tab.
+- **Path parameters** are parsed defensively: `int.tryParse(state.pathParameters["id"] ?? "") ?? 0`.
+- **`extra`** may carry an already-loaded object to avoid a refetch flash. Always fall back to something built from the path, since `extra` is lost on deep links and web refresh.
+- Dispose the router with `ref.onDispose(router.dispose)`, and pass it to `MaterialApp.router(routerConfig: ref.watch(routerProvider))`.
+
+## Navigating
+
+- Components navigate directly: `onTap: () { unawaited(context.push("/leaders/player/${leader.id}")); }`. `push` returns a `Future`, so wrap it in `unawaited`.
+- `context.push` adds a page on top of the current tab's stack. `context.go` replaces the stack to match the URL. Use `go` only to jump between unrelated places.
+- Pass IDs in the path. Use `extra` only as the optional optimization above.
 
 ## Auth redirects
 
@@ -52,7 +102,7 @@ MaterialApp.router(routerConfig: router);
 GoRouter(
   refreshListenable: authNotifier,           // re-run redirect when auth changes
   redirect: (context, state) {
-    final loggingIn = state.matchedLocation == "/login";
+    final bool loggingIn = state.matchedLocation == "/login";
     return switch ((authNotifier.isLoggedIn, loggingIn)) {
       (false, false) => "/login?from=${Uri.encodeComponent(state.uri.toString())}",
       (true, true) => state.uri.queryParameters["from"] ?? "/",
@@ -65,21 +115,38 @@ GoRouter(
 
 Keep `redirect` synchronous and cheap. Resolve the auth state before the router starts (on a splash route) instead of awaiting inside `redirect`.
 
-## Bottom navigation with preserved stacks
+## AppShell (lib/src/core/router/app_shell.dart)
 
 ```dart
-StatefulShellRoute.indexedStack(
-  builder: (context, state, shell) => ScaffoldWithNavBar(shell: shell),
-  branches: [
-    StatefulShellBranch(routes: [GoRoute(path: "/feed", builder: ...)]),
-    StatefulShellBranch(routes: [GoRoute(path: "/profile", builder: ...)]),
-  ],
-);
-// in the nav bar:
-onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-```
+/// Bottom navigation bar around the current tab's screen.
+///
+/// Each tab is a branch of a [StatefulShellRoute], so it keeps its own
+/// navigation stack when the user switches tabs.
+class const AppShell({
+  super.key,
+  required final StatefulNavigationShell navigationShell,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: navigationShell,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: navigationShell.currentIndex,
+        onDestinationSelected: _onTabSelected,
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.shield_outlined), selectedIcon: Icon(Icons.shield), label: "Teams"),
+          NavigationDestination(icon: Icon(Icons.leaderboard_outlined), selectedIcon: Icon(Icons.leaderboard), label: "Leaders"),
+        ],
+      ),
+    );
+  }
 
-Use `ShellRoute` when you only need a shared scaffold and don't need to keep separate stacks per tab.
+  /// Switches tab. Tapping the current tab again pops it back to its root.
+  void _onTabSelected(int index) {
+    navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex);
+  }
+}
+```
 
 ## Typed routes
 

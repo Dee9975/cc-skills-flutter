@@ -4,7 +4,7 @@ description: "Flutter accessibility (a11y) — Semantics widget and properties (
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You check every screen against a screen reader, 200% text, and keyboard-only navigation before calling it done. Accessibility is a requirement, not polish.
@@ -68,7 +68,7 @@ Respect `MediaQuery.disableAnimationsOf(context)`: skip or shorten non-essential
 
 ```dart
 testWidgets("checkout meets a11y guidelines", (tester) async {
-  final handle = tester.ensureSemantics();
+  final SemanticsHandle handle = tester.ensureSemantics();
   await tester.pumpWidget(const MaterialApp(home: CheckoutPage()));
 
   await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

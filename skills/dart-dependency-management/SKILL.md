@@ -4,7 +4,7 @@ description: "Dart and Flutter package management with pub — pubspec.yaml depe
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You add dependencies deliberately. Every package is code you now maintain, so you prefer fewer, well-maintained packages and keep them current.
@@ -19,7 +19,7 @@ flutter pub remove provider
 ```
 
 - Use `pub add` instead of hand-editing `pubspec.yaml`. It picks a compatible constraint and runs `pub get`.
-- `dependencies`: needed at runtime. `dev_dependencies`: only for tests, codegen, and lints (`build_runner`, `*_generator`, `mocktail`, `flutter_lints`).
+- `dependencies`: needed at runtime. `dev_dependencies`: only for tests, codegen, and lints (`build_runner`, `*_generator`, `fake_async`, `flutter_lints`).
 - Constraints use carets: `^1.4.0` means `>=1.4.0 <2.0.0` (for `0.x`, `^0.4.1` means `>=0.4.1 <0.5.0`). Avoid `any` in apps, except for dev tools pinned by the lockfile.
 
 ## Lockfile

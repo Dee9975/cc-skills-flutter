@@ -9,7 +9,7 @@
       "name": "cc-skills-flutter",
       "source": "./",
       "description": "AI agent skills for production-ready Flutter and Dart projects",
-      "version": "0.4.0"
+      "version": "0.5.0"
     }
   ]
 }

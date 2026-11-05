@@ -4,7 +4,7 @@ description: "Calling native platform code from Flutter — MethodChannel, Event
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You keep the native boundary thin, typed, and tested. You use Pigeon instead of hand-rolled string method names, and errors cross the boundary as structured data.
@@ -108,7 +108,7 @@ Use reverse-domain channel names. On the native side, return `result.error(code,
 ```dart
 import "dart:ffi";
 final lib = DynamicLibrary.open("libnative.so");   // Platform-specific loading
-final add = lib.lookupFunction<Int32 Function(Int32, Int32), int Function(int, int)>("add");
+final int Function(int, int) add = lib.lookupFunction<Int32 Function(Int32, Int32), int Function(int, int)>("add");
 ```
 
 - Generate bindings with `ffigen` from C headers, instead of hand-writing signatures.

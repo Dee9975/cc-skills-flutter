@@ -1,10 +1,10 @@
 ---
 name: dart-json-serialization
-description: "JSON models and data classes in Dart 3.13+ with primary constructors — freezed 4 + json_serializable models declared as `class const Name({required final T field}) with _$Name`, concise `factory fromJson` and explicit toJson, @JsonSerializable/@JsonKey on header parameters, Dart default values instead of @Default, IList/ISet/IMap from fast_immutable_collections for immutable collections, sealed unions as a sealed base with primary-constructor subclasses and a switch-based fromJson discriminator, freezed state classes without JSON, enums with unknown fallbacks, build_runner, one model per entity (no DTO/domain split by default), dates, numbers, null vs missing, and parsing large payloads in isolates. Use when writing or reviewing models, DTOs, freezed classes, or serialization code."
+description: "JSON models and data classes in Dart 3.13+ with primary constructors — API models with a default on every field, API enums with @JsonValue and an unknown fallback, record typedefs for UI shapes, freezed 4 + json_serializable models declared as `class const Name({required final T field}) with _$Name`, concise `factory fromJson` and explicit toJson, @JsonSerializable/@JsonKey on header parameters, Dart default values instead of @Default, IList/ISet/IMap from fast_immutable_collections for immutable collections, sealed unions as a sealed base with primary-constructor subclasses and a switch-based fromJson discriminator, freezed state classes without JSON, enums with unknown fallbacks, build_runner, one model per entity (no DTO/domain split by default), dates, numbers, null vs missing, and parsing large payloads in isolates. Use when writing or reviewing models, DTOs, freezed classes, or serialization code."
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You treat JSON as untrusted input. Parse it once at the boundary into deeply immutable models, and never pass `Map<String, dynamic>` through the app. Every freezed and json_serializable model uses a **primary constructor**.
@@ -58,31 +58,155 @@ freezed's unmodifiable-collection wrapping applies only to the old factory synta
 
 They have value equality, serialize with json_serializable without extra converters, and return new instances on change: `items.add(x)`, `items.removeWhere(...)`, `ids.remove(id)`.
 
-## json_serializable options
+## API response models: default every field
+
+Models parsed from an API you don't control give **every field a default** instead of `required`. A missing or renamed key then can't crash parsing, and the screen shows an empty value instead of an error. Fields that only exist sometimes are nullable, and their doc comment says when they're set. Document fields whose meaning or format isn't obvious, inside the header:
 
 ```dart
-@JsonEnum(fieldRename: .snake)
-enum ProductStatus { active, archived, unknown }
-
 @freezed
-@JsonSerializable(fieldRename: .snake, explicitToJson: true)
-class const Product({
-  required final String id,
-  required final int priceCents,                                   // ← "price_cents"
-  final IList<Variant> variants = const IListConst([]),
-  @JsonKey(unknownEnumValue: ProductStatus.unknown)   // Object-typed parameter: no shorthand possible
-  final ProductStatus status = .unknown,
-}) with _$Product {
-  factory fromJson(Map<String, dynamic> json) => _$ProductFromJson(json);
+@JsonSerializable()
+class const ScheduleGame({
+  final int id = 0,
 
-  Map<String, dynamic> toJson() => _$ProductToJson(this);
+  /// Season as `yyyyyyyy`, e.g. `20262027`.
+  final int season = 0,
+
+  /// 1 preseason, 2 regular season, 3 playoffs.
+  final int gameType = 0,
+  final LocalizedName venue = const LocalizedName(),
+  final DateTime? startTimeUTC,
+  @JsonKey(unknownEnumValue: GameState.unknown)
+  final GameState gameState = .unknown,
+  final IList<TvBroadcast> tvBroadcasts = const IListConst([]),
+  final ScheduleTeam homeTeam = const ScheduleTeam(),
+
+  /// Only set once the game has ended.
+  final GameOutcome? gameOutcome,
+}) with _$ScheduleGame {
+  factory fromJson(Map<String, dynamic> json) => _$ScheduleGameFromJson(json);
+
+  Map<String, dynamic> toJson() => _$ScheduleGameToJson(this);
 }
 ```
 
-- Set project-wide defaults in `build.yaml` (`field_rename: snake`, `explicit_to_json: true`, `include_if_null: false`) instead of repeating them on every class.
-- `explicitToJson: true` is required for nested models to serialize as maps.
-- Always give server enums an `unknown` fallback (`unknownEnumValue`), so a new server value doesn't crash old app versions.
-- Use `JsonConverter<T, S>` for custom types (epoch timestamps, `Duration`, money), applied on the header parameter.
+- **Defaults:** `""`, `0`, `false`, `const IListConst([])`, and `const Nested()` for nested models, which works because their fields are defaulted too. A model with every field defaulted can be built as `const ScheduleGame()` in tests.
+- **Field names follow the JSON keys** (`startTimeUTC`, `goalsPp`), so most models need no `@JsonKey(name:)`. Use `@JsonKey(name: "default")` only for keys that aren't valid Dart names.
+- **Shared shapes become small models** in `core/models/`, such as the API's `{"default": "Toronto"}` localized strings:
+
+```dart
+@freezed
+@JsonSerializable()
+class const LocalizedName({@JsonKey(name: "default") final String value = ""})
+    with _$LocalizedName {
+  factory fromJson(Map<String, dynamic> json) => _$LocalizedNameFromJson(json);
+
+  Map<String, dynamic> toJson() => _$LocalizedNameToJson(this);
+}
+```
+
+- `build.yaml` sets project-wide options. `explicit_to_json: true` is required for nested models:
+
+```yaml
+targets:
+  $default:
+    builders:
+      json_serializable:
+        options:
+          explicit_to_json: true
+```
+
+## API enums: @JsonValue + unknown
+
+```dart
+/// How often live data refetches while a game is about to start or in progress.
+const Duration liveRefreshInterval = Duration(seconds: 60);
+
+/// Where a game is in its lifecycle, from `gameState`.
+enum GameState {
+  /// Scheduled, not started.
+  @JsonValue("FUT")
+  future,
+  @JsonValue("LIVE")
+  live,
+
+  /// Live and in the final minutes or overtime.
+  @JsonValue("CRIT")
+  critical,
+
+  /// Ended and official.
+  @JsonValue("OFF")
+  official,
+  unknown;
+
+  /// About to start or in progress, so its data changes by the minute.
+  bool get isOngoing => switch (this) {
+    live || critical => true,
+    future || official || unknown => false,
+  };
+}
+```
+
+- **Readable Dart names, mapped to API codes** with `@JsonValue`.
+- **Always add an `unknown` member**, and use it as the fallback on every field: `@JsonKey(unknownEnumValue: GameState.unknown) final GameState gameState = .unknown`. A new server value then doesn't break parsing.
+- **Behavior lives on the enum** as getters and methods, not in widgets.
+- When enum names *are* the API's values (query parameters, response keys), say so in the doc comment and use `.name` directly. Enums can implement a sealed interface to group two families:
+
+```dart
+/// A leaderboard stat category, either a [SkaterLeaderCategory] or a
+/// [GoalieLeaderCategory]. Switches over it are exhaustive across both.
+sealed class LeaderCategory {
+  /// A leader's value in this category's unit, e.g. `15`, `+23`, `63.6%`.
+  String format(double value);
+}
+
+/// Stat categories of `GET /skater-stats-leaders/current`. Each [name] is the
+/// API's value for the `categories` query parameter and the response key.
+enum SkaterLeaderCategory implements LeaderCategory {
+  goals,
+  assists,
+  plusMinus,
+
+  /// Faceoff win percentage as a fraction, e.g. `0.636364`.
+  faceoffLeaders;
+
+  @override
+  String format(double value) {
+    return switch (this) {
+      faceoffLeaders => StatFormat.percent(value),
+      plusMinus => StatFormat.signed(value.round()),
+      goals || assists => "${value.round()}",
+    };
+  }
+}
+```
+
+## Helpers on response models
+
+When a response has one field per enum value, give it an `operator []` so callers can index it by the enum:
+
+```dart
+  /// The leaderboard for [category].
+  IList<StatLeader> operator [](SkaterLeaderCategory category) {
+    return switch (category) {
+      .goals => goals,
+      .assists => assists,
+      .plusMinus => plusMinus,
+      .faceoffLeaders => faceoffLeaders,
+    };
+  }
+```
+
+## Record typedefs for UI-composed shapes
+
+When a provider combines values for the UI and nothing is parsed or serialized, use a named record typedef in `models/` instead of a class:
+
+```dart
+/// One category's leaders, ranked, together with the category they belong to.
+typedef Leaderboard = ({LeaderCategory category, IList<StatLeader> leaders});
+
+/// Everything the game details screen shows, from both game center calls.
+typedef GameDetails = ({GameLanding landing, GameRightRail rightRail});
+```
 
 ## Unions: sealed base + primary-constructor subclasses
 
@@ -171,13 +295,13 @@ final class const User({required final String id, required final String name, fi
 ## build_runner
 
 - Run `dart run build_runner build -d` once, or `dart run build_runner watch -d` while developing. `-d` is `--delete-conflicting-outputs`.
-- Commit generated files, or don't, but be consistent and make CI match. If they aren't committed, CI must run the build before analyze and test.
+- Generated files (`*.g.dart`, `*.freezed.dart`) are gitignored, so CI runs `dart run build_runner build -d` before analyze and test.
 - If the analyzer reports "Undefined name '_$UserFromJson'", check the `part "x.g.dart";` directive and the file name, then rerun the build. "The method 'toJson' isn't defined" means the explicit `toJson()` line is missing.
 - Exclude generated files from analysis (`**/*.g.dart`, `**/*.freezed.dart`).
 
 ## One model per entity
 
-Models live in the feature that owns them: `features/<feature>/models/`. **One class per entity, named for what it is** (`User`, `Product`, `LoginRequest`), with no `Dto` suffix. Retrofit returns these models directly, and the repository passes them straight through. There's no second "domain" copy and no mapping step.
+Models live in the feature that owns them: `lib/src/<feature>/models/`. Models shared by several features live in `lib/src/core/models/`. **One class per entity, named for what it is** (`User`, `Product`, `LoginRequest`), with no `Dto` suffix. Retrofit returns these models directly, and the repository passes them straight through. There's no second "domain" copy and no mapping step.
 
 Add a separate app-side class only when the API's shape really doesn't fit the app (deeply nested legacy payloads, several endpoints merged into one object). Then the conversion is an explicit named constructor on the app model, written out in full, and the repository calls it:
 

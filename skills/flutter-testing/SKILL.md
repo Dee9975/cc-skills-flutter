@@ -1,199 +1,295 @@
 ---
 name: flutter-testing
-description: "Testing Flutter and Dart code — the test pyramid (unit, widget, integration), package:test and flutter_test, testWidgets with WidgetTester (pump, pumpAndSettle, finders, tap, enterText), fakes vs mocks with mocktail, testing async code and streams (expectLater, emitsInOrder, fake_async), golden tests (matchesGoldenFile, alchemist), integration_test on devices, testing Riverpod/Bloc, coverage, and fixing flaky tests (pumpAndSettle timeouts, timers pending, network images). Use when writing or reviewing tests, setting up test infrastructure, or debugging failing or flaky tests."
+description: "Testing Flutter apps built on repositories, Result, and Riverpod — hand-written fakes in test/helpers/fakes.dart (FakeXRepository implementing the concrete repository, with Result fields and call counters, plus noRetry), real API responses as JSON fixtures with a fixture() helper and one payload test per endpoint (field spot checks, unknown enum fallbacks, missing-field defaults), repository tests with a recording fake Retrofit API, provider tests with ProviderContainer.test, listen + read(.future), and fake_async for timed refresh, pure model and formatter tests, and a short section on widget, golden, and integration tests. No mocktail. Use when writing or reviewing tests, adding fixtures, or debugging flaky tests."
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
-**Persona:** You test behaviour through public APIs. That means many fast unit tests, focused widget tests for each screen state, and a few integration tests for critical flows. Each one is deterministic.
+**Persona:** You test the layers where bugs actually live: parsing real API payloads, repository argument building, and provider logic (caching, selection, refresh). You use small hand-written fakes and real captured JSON, not mock frameworks.
 
-## Pyramid
+## Layout
 
-| Type | Tests | Tool | Speed |
-| --- | --- | --- | --- |
-| Unit | Models, repositories, notifiers/blocs, pure functions | `package:test` / `flutter_test` | ms |
-| Widget | One widget/screen with faked dependencies, every state | `testWidgets` | ~100ms |
-| Golden | Visual regressions for key components/screens | `matchesGoldenFile` | ~100ms |
-| Integration | Critical end-to-end flows on a device/emulator | `integration_test` | seconds+ |
+```
+test/
+  fixtures/                      # real API responses, one JSON file per endpoint
+    standings.json  schedule.json  game_landing.json  skater_leaders.json  …
+  helpers/
+    fakes.dart                   # FakeXRepository classes + noRetry
+    fixtures.dart                # fixture(name)
+  src/                           # mirrors lib/src/
+    api_payloads_test.dart       # parses every fixture
+    core/result/result_test.dart
+    leaders/models/leader_category_test.dart
+    leaders/providers/leaders_provider_test.dart
+    leaders/repositories/leaders_repository_test.dart
+```
 
-`test/` mirrors `lib/` feature by feature: `lib/features/cart/providers/cart.dart` → `test/features/cart/providers/cart_test.dart`. Test repositories with a fake Retrofit API, providers with overridden repositories, components with plain props, and screens with overridden providers.
+Tests import app code through barrels, just like `lib/` does.
 
-## Unit tests
+## Fakes (test/helpers/fakes.dart)
 
 ```dart
+/// Retry policy that never retries, so a failing provider settles on its
+/// error at once instead of backing off.
+Duration? noRetry(int retryCount, Object error) => null;
+
+class FakeLeadersRepository implements LeadersRepository {
+  FakeLeadersRepository({
+    this.skaters = const Ok(SkaterLeadersResponse()),
+    this.goalies = const Ok(GoalieLeadersResponse()),
+  });
+
+  Result<SkaterLeadersResponse> skaters;
+  Result<GoalieLeadersResponse> goalies;
+  int skaterCalls = 0;
+  int goalieCalls = 0;
+
+  @override
+  Future<Result<SkaterLeadersResponse>> getCurrentSkaterLeaders({
+    Iterable<SkaterLeaderCategory> categories = const [],
+    int? limit,
+  }) async {
+    skaterCalls++;
+    return skaters;
+  }
+
+  @override
+  Future<Result<GoalieLeadersResponse>> getCurrentGoalieLeaders({
+    Iterable<GoalieLeaderCategory> categories = const [],
+    int? limit,
+  }) async {
+    goalieCalls++;
+    return goalies;
+  }
+}
+```
+
+- **One fake per repository**, implementing the concrete class (every Dart class is an implicit interface). No mocktail.
+- **Each method returns a `Result` field** that tests can set (`repository.skaters = const Err(Offline());`), with a sensible `Ok` default.
+- **Count calls** when a test needs to prove caching (`skaterCalls`).
+- Methods a test suite doesn't use can `throw UnimplementedError();`.
+- Fakes are mutable on purpose: they're test scaffolding, not app state.
+
+## Fixtures: real API payloads
+
+```dart
+// test/helpers/fixtures.dart
+
+/// The JSON object saved in `test/fixtures/[name].json`, a real API
+/// response captured for parsing tests.
+Map<String, dynamic> fixture(String name) {
+  final String text = File("test/fixtures/$name.json").readAsStringSync();
+  return jsonDecode(text) as Map<String, dynamic>;
+}
+```
+
+```dart
+// test/src/api_payloads_test.dart
+
+/// Parses one real response per endpoint, captured in `test/fixtures/`,
+/// and spot-checks fields the app relies on. Catches API shape changes and
+/// mapping mistakes, not the generated code itself.
+///
+/// Refresh a fixture by saving the endpoint's response over its file.
 void main() {
-  group("CartState", () {
-    test("total sums item prices", () {
-      final cart = const CartState().add(item(price: 300)).add(item(price: 200));
-      expect(cart.total, 500);
+  test("standings", () {
+    final StandingsResponse response = StandingsResponse.fromJson(fixture("standings"));
+
+    expect(response.standings, hasLength(32));
+    final TeamStanding first = response.standings.first;
+    expect(first.teamAbbrev.value, "WPG");
+    expect(first.streakCode, isNot(StreakCode.unknown));
+    expect(
+      response.standings.map((team) => team.leagueSequence),
+      List.generate(32, (i) => i + 1),
+      reason: "the league view relies on the API sending league order",
+    );
+  });
+
+  group("unexpected values", () {
+    test("an unknown game state falls back to unknown", () {
+      final Map<String, dynamic> json = fixture("game_landing")..["gameState"] = "SOMETHING_NEW";
+
+      expect(GameLanding.fromJson(json).gameState, GameState.unknown);
     });
 
-    test("remove returns a new state and leaves the original untouched", () {
-      final before = const CartState().add(item(id: "a"));
-      final after = before.remove("a");
-      expect(after.items, isEmpty);
-      expect(before.items, hasLength(1));
-    });
+    test("missing fields use their defaults", () {
+      final StandingsResponse response = StandingsResponse.fromJson({
+        "standings": [<String, dynamic>{}],
+      });
 
-    test("changing items returns a new list and leaves the state untouched", () {
-      final cart = const CartState().add(item());
-      final grown = cart.items.add(item());   // IList: returns a new instance
-      expect(cart.items, hasLength(1));
-      expect(grown, hasLength(2));
+      expect(response.standings.single, const TeamStanding());
     });
   });
 }
 ```
 
-State transitions are pure functions on immutable values (see `flutter-state-management`), so most logic tests need no mocks, no `setUp`, and no async.
+- Capture **one real response per endpoint** the app calls, and parse each in `api_payloads_test.dart`.
+- Spot-check the fields the UI depends on, and write down assumptions about the API (ordering, counts) as `reason:`s.
+- Cover the fallbacks: an unknown enum value maps to `unknown`, and an empty object parses into the all-defaults model (see `dart-json-serialization`).
 
-- Use one behaviour per test, named as a sentence: `"returns cached value when offline"`.
-- Arrange / act / assert. No logic (loops, ifs) inside tests.
-
-## Fakes and mocks (mocktail)
+## Repository tests: a recording fake API
 
 ```dart
-class MockProductRepo extends Mock implements ProductRepository {}
+/// Records the query each call was made with.
+class _RecordingLeadersApi implements LeadersApi {
+  String? categories;
+  int? limit;
+  bool fail = false;
 
-final repo = MockProductRepo();
-when(() => repo.fetchAll()).thenAnswer((_) async => Ok([p1, p2]));
-when(() => repo.fetch(any())).thenAnswer((_) async => const Err(NotFound()));   // results, never thenThrow
-// ...
-verify(() => repo.fetchAll()).called(1);
+  @override
+  Future<SkaterLeadersResponse> getCurrentSkaterLeaders({String? categories, int? limit}) async {
+    this.categories = categories;
+    this.limit = limit;
+    if (fail) {
+      throw const FormatException("bad payload");
+    }
+    return const SkaterLeadersResponse();
+  }
+
+  @override
+  Future<GoalieLeadersResponse> getCurrentGoalieLeaders({String? categories, int? limit}) async {
+    return const GoalieLeadersResponse();
+  }
+}
+
+void main() {
+  late _RecordingLeadersApi api;
+  late LeadersRepository repository;
+
+  setUp(() {
+    api = _RecordingLeadersApi();
+    repository = LeadersRepository(api);
+  });
+
+  test("no categories leaves the filter off", () async {
+    await repository.getCurrentSkaterLeaders();
+
+    expect(api.categories, isNull);
+  });
+
+  test("returns an API failure as Err", () async {
+    api.fail = true;
+
+    expect(await repository.getCurrentSkaterLeaders(), isA<Err<SkaterLeadersResponse>>());
+  });
+}
 ```
 
-- Prefer hand-written **fakes** (`FakeProductRepo` with an in-memory list) for repositories you use in many tests. Use **mocks** to verify interactions or to stub one-off errors.
-- Call `registerFallbackValue(FakeX())` in `setUpAll` when you use `any()` with custom types.
-- Mock at your own boundaries: the repository class (`implements ProductsRepository`, or a mocktail mock), and the Retrofit API in repository tests. Never mock `Dio`, `http.Client`, or Flutter itself, when faking one layer up would do.
+Test how the repository builds the API arguments, and that a throwing API becomes an `Err`.
 
-## Testing Result values
+## Provider tests
 
 ```dart
-class MockAuthApi extends Mock implements AuthApi {}
+void main() {
+  late FakeLeadersRepository repository;
+  late ProviderContainer container;
 
-setUpAll(() => registerFallbackValue(const LoginRequest(email: "", password: "")));
+  setUp(() {
+    repository = FakeLeadersRepository(
+      skaters: Ok(SkaterLeadersResponse(goals: _board(1), points: _board(2))),
+    );
+    container = ProviderContainer.test(
+      overrides: [leadersRepositoryProvider.overrideWithValue(repository)],
+      retry: noRetry,
+    );
+  });
 
-test("login maps 401 to Unauthorized", () async {
-  final api = MockAuthApi();
-  when(() => api.login(any())).thenThrow(DioException(       // the API is third-party code: it throws
-    requestOptions: RequestOptions(),
-    type: .badResponse,
-    response: Response(requestOptions: RequestOptions(), statusCode: 401),
-  ));
-  final repo = AuthRepository(api, FakeTokenStore());
+  Future<Leaderboard> read() {
+    container.listen(leadersProvider, (_, _) {});
+    return container.read(leadersProvider.future);
+  }
 
-  final result = await repo.login(email: "a@b.c", password: "wrong");
+  test("switching skater categories fetches skaters once", () async {
+    await read();
+    container.read(leadersCategoryProvider.notifier).select(SkaterLeaderCategory.points);
+    final Leaderboard board = await read();
 
-  expect(result, isA<Err<User>>().having((r) => r.failure, "failure", isA<Unauthorized>()));
-});
+    expect(board.leaders, _board(2));
+    expect(repository.skaterCalls, 1);
+  });
 
-test("me returns the user", () async {
-  final api = MockAuthApi();
-  when(() => api.me()).thenAnswer((_) async => user);
-  expect(await AuthRepository(api, FakeTokenStore()).me(), Ok(user));   // Ok has value equality
-});
+  test("a failed fetch surfaces the failure", () async {
+    repository.skaters = const Err(Offline());
+
+    await expectLater(read(), throwsA(isA<Offline>()));
+  });
+}
+
+IList<StatLeader> _board(int id) => IList([StatLeader(id: id)]);
 ```
 
-Assert on failure **types** with `isA`/`having`, not equality, because failures carry stack traces.
+- `ProviderContainer.test(overrides: [...], retry: noRetry)` disposes itself after the test.
+- `container.listen(p, (_, _) {})` keeps an autoDispose provider alive, then `read(p.future)` awaits it.
+- A failed fetch is asserted as `throwsA(isA<Offline>())`, because providers throw the failure (see `flutter-riverpod`).
+- **Shared preferences:** set `SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.withData({...})`, create a real `SharedPreferencesWithCache`, and override `sharedPreferencesProvider` with it.
 
-## Async and streams
+## Timed refresh with fake_async
 
 ```dart
-test("emits progress", () {
-  expect(uploader.progress, emitsInOrder([0.0, 0.5, 1.0, emitsDone]));
-});
+/// Loads the schedule, then lets [elapsed] pass on a fake clock and
+/// returns how many times it was fetched.
+int fetchesAfter(ScheduleResponse schedule, Duration elapsed) {
+  final FakeScheduleRepository repository = FakeScheduleRepository(schedule: Ok(schedule));
 
-test("debounces", () {
   fakeAsync((async) {
-    search.query("fl");
-    async.elapse(const Duration(milliseconds: 300));
-    expect(api.calls, 1);
+    final ProviderContainer container = ProviderContainer.test(
+      overrides: [scheduleRepositoryProvider.overrideWithValue(repository)],
+      retry: noRetry,
+    );
+    container.listen(scheduleProvider, (_, _) {});
+    async.flushMicrotasks();
+    async.elapse(elapsed);
+    container.dispose();
   });
+
+  return repository.calls;
+}
+
+test("refetches while a game is live", () {
+  expect(fetchesAfter(_week([GameState.live]), liveRefreshInterval * 2.5), 3);
 });
 ```
 
-Use `expectLater` when you need to `await` a stream matcher before continuing.
+## Pure code: models, enums, formatters, Result
 
-## Widget tests
-
-**Presentational widgets** are deterministic functions of their props, so test them by pumping values and asserting on callbacks. They need no fakes, no providers, and no blocs:
+Behavior on enums and formatters (`GameState.isOngoing`, `SkaterLeaderCategory.format`, `StatFormat.percent`) and `AppFailure.from` get plain unit tests. Loop over values and pass `reason:` so a failure names the case:
 
 ```dart
-testWidgets("FilterChips reports toggles and renders selection", (tester) async {
-  Category? toggled;
-  await tester.pumpWidget(MaterialApp(
-    home: FilterChips(categories: const IListConst([books, music]), selected: const ISetConst({books}), onToggle: (c) => toggled = c),
-  ));
-
-  expect(tester.widget<FilterChip>(find.widgetWithText(FilterChip, "Books")).selected, isTrue);
-  await tester.tap(find.text("Music"));
-  expect(toggled, music);
-});
-```
-
-**Connector widgets** (pages) are tested by overriding the state layer with fixed states:
-
-```dart
-testWidgets("shows error and retries", (tester) async {
-  final repo = FakeProductRepo(failFirst: true);
-  await tester.pumpWidget(MaterialApp(home: ProductsPage(repo: repo)));
-
-  await tester.pump();                          // let the future resolve
-  expect(find.text("Something went wrong"), findsOneWidget);
-
-  await tester.tap(find.widgetWithText(FilledButton, "Retry"));
-  await tester.pumpAndSettle();
-  expect(find.byType(ProductCard), findsNWidgets(2));
-});
-```
-
-- Wrap the widget in what it needs: `MaterialApp` (theme, directionality, navigator), `ProviderScope` with overrides, or `BlocProvider.value`.
-- `pump()` advances one frame. `pump(duration)` advances time. `pumpAndSettle()` pumps until no frames are scheduled, so it **times out on infinite animations** (spinners). Use `pump` with a duration there.
-- Use finders in this order of preference: `find.byType`, `find.text`, `find.bySemanticsLabel` (which doubles as a11y coverage), and `find.byKey` as a last resort for ambiguous cases.
-- Test every UI state: loading, empty, data, error.
-- Use `tester.enterText`, `tester.drag`, and `tester.scrollUntilVisible` for interaction.
-- Set the screen size per test with `tester.view.physicalSize` / `devicePixelRatio`, and reset it with `addTearDown(tester.view.reset)`.
-
-## Golden tests
-
-```dart
-testWidgets("product card golden", (tester) async {
-  await tester.pumpWidget(MaterialApp(theme: AppTheme.material, home: const ProductCard(product: sample)));
-  await expectLater(find.byType(ProductCard), matchesGoldenFile("goldens/product_card_light.png"));
-});
-```
-
-- Update them with `flutter test --update-goldens`, and review the image diffs in the PR.
-- Font rendering differs across OSes, so generate and compare goldens on one platform (usually the CI Linux image). Consider `alchemist`, which renders CI-stable goldens with blocked-out text.
-- Cover a large text scale for key components.
-
-## Integration tests
-
-```dart
-// integration_test/checkout_test.dart
-void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets("user can check out", (tester) async {
-    app.main();
-    await tester.pumpAndSettle();
-    // ...
-  });
+for (final DioExceptionType type in [
+  DioExceptionType.connectionTimeout,
+  DioExceptionType.receiveTimeout,
+  DioExceptionType.sendTimeout,
+  DioExceptionType.transformTimeout,
+]) {
+  expect(AppFailure.from(_dio(type), stackTrace), isA<TimeoutFailure>(), reason: "$type");
 }
 ```
 
-Run them with `flutter test integration_test` on a device or emulator. Keep them few and point them at a fake or staging backend. Consider `patrol` if you need native interactions (permission dialogs, notifications).
+## Test style
+
+- One behavior per test, named as a sentence: `"switching to goalies fetches goalies, not skaters again"`.
+- Arrange, act, assert, with a blank line between them.
+- Small private helpers at the top level of a test file are fine (`_board`, `_dio`, `_week`), as are local helper functions inside `main` (`read()`, `fetchesAfter()`).
+- Assert failure **types** with `isA<…>()` and `.having(...)`, not equality, because failures carry stack traces.
+
+## Widget, golden, and integration tests (secondary)
+
+These are worth adding for complex components once the layers above are covered:
+
+- **Widget tests:** pump the component inside `ProviderScope(overrides: [...fake repositories...], retry: noRetry, child: MaterialApp(theme: AppTheme.light, home: …))`, and assert the error/data/loading states and the callbacks. Use `pump(duration)` around spinners, since `pumpAndSettle()` times out on infinite animations.
+- **Golden tests:** `matchesGoldenFile(...)` for key components in both themes. Generate and compare them on one platform (the CI Linux image), and update with `flutter test --update-goldens`.
+- **Integration tests:** `integration_test/` on a device, few in number, pointed at a staging backend.
 
 ## Flakiness checklist
 
-- **"A Timer is still pending"**: something started a timer or animation that never finished. Dispose it, or advance time with `pump(duration)`.
-- **Network images in tests**: they fail by default. Inject an image provider, or use `mocktail_image_network`.
-- **Real time / dates / randomness**: widgets never read `DateTime.now()` or `Random()`. The state layer gets them from an injected `Clock` (`package:clock`) or a seeded `Random`, and passes the results down as values.
-- **Hidden widget state**: if a test has to tap through a screen just to reach a state, that state is trapped in a `StatefulWidget`. Lift it, and pump the state directly.
-- **Shared state**: reset singletons and fakes in `setUp`. No test should depend on another test's order.
-- **Undisposed controllers**: `flutter_test`'s leak tracker can flag them. Fix the leak rather than suppressing the warning.
+- **"A Timer is still pending"**: a refresh timer wasn't cancelled. Dispose the container, or use `fakeAsync`.
+- **A retrying provider never settles**: pass `retry: noRetry`.
+- **Real time**: anything depending on `DateTime.now()` sits behind a seam you can control (a parameter, or a static like `TeamsApi.today` that the repository can bypass with an explicit date).
+- **Shared state**: create fakes and containers in `setUp`, and never share them across tests.
 
 ## Coverage
 
-Run `flutter test --coverage` to produce `coverage/lcov.info`, and view it with `genhtml` or an IDE plugin. Aim for full coverage of logic (notifiers, repositories, mappers). Don't chase 100% on widget layout code.
+Run `flutter test --coverage` to produce `coverage/lcov.info`. Aim for full coverage of parsing, repositories, providers, and formatters. Don't chase 100% on layout code.

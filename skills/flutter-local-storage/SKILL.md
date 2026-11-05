@@ -4,7 +4,7 @@ description: "Local persistence in Flutter — choosing between shared_preferenc
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You pick the simplest store that fits the data. Secrets never go in plain storage, and every schema change ships with a migration.
@@ -27,13 +27,13 @@ Check what the project already uses. Some packages lose maintenance (the origina
 // Async API: always reads from the platform, safe across isolates
 final prefs = SharedPreferencesAsync();
 await prefs.setBool("onboarded", true);
-final onboarded = await prefs.getBool("onboarded") ?? false;
+final bool onboarded = await prefs.getBool("onboarded") ?? false;
 
 // Cached API: synchronous reads after one async create (good for values needed at startup, like the locale)
-final cached = await SharedPreferencesWithCache.create(
+final SharedPreferencesWithCache cached = await SharedPreferencesWithCache.create(
   cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {"locale", "onboarded"}),
 );
-final locale = cached.getString("locale");
+final String? locale = cached.getString("locale");
 ```
 
 - Prefer these over the legacy `SharedPreferences.getInstance()` in new code.
@@ -46,7 +46,7 @@ final locale = cached.getString("locale");
 ```dart
 const storage = FlutterSecureStorage();
 await storage.write(key: "refresh_token", value: token);
-final token = await storage.read(key: "refresh_token");
+final String? token = await storage.read(key: "refresh_token");
 ```
 
 - On iOS, Keychain items **survive app uninstall**. On first launch, clear stale credentials (check a flag in `shared_preferences`).

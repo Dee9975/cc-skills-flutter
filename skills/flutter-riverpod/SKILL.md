@@ -1,261 +1,325 @@
 ---
 name: flutter-riverpod
-description: "Riverpod 3 for Flutter and Dart — ProviderScope, code generation with @riverpod and riverpod_generator, functional vs class-based providers, Notifier and AsyncNotifier, AsyncValue consumed only with switch expressions and statements (never .when/.maybeWhen/.whenData/.map), converting repository Result values into AsyncValue (valueOrThrow in build, toAsyncValue in mutations), ref.watch vs ref.read vs ref.listen, select, family arguments, autoDispose and keepAlive, ref.mounted after async gaps, invalidate/refresh, automatic retry, overrides for testing with ProviderContainer, riverpod_lint. Use when the project imports flutter_riverpod, hooks_riverpod, or riverpod, or when writing, reviewing, or testing providers."
+description: "Riverpod 3 with code generation — provider files per feature (providers/<x>_provider.dart, repositories/<x>_repository_provider.dart), functional Future providers that unwrap repository Results with switch and throw the failure, keepAlive caching, derived providers awaiting other.future, family parameters, parallel fetches with record .wait, live refresh with a Timer and invalidateSelf, selection Notifiers, async-created values injected with overrideWithValue, the retry policy on ProviderScope, AsyncValue consumed with error-first switch patterns (never .when/.maybeWhen/.whenData/.map), refresh indicators with isLoading/hasValue, ref.watch vs read vs listen, and testing with ProviderContainer.test and noRetry. Use when the project imports flutter_riverpod or riverpod, or when writing, reviewing, or testing providers."
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
-**Persona:** You write Riverpod the way its docs recommend today: generated providers, `Notifier`/`AsyncNotifier` classes, `ref.watch` in build. Legacy `StateNotifier`, `StateProvider`, and `ChangeNotifierProvider` are out.
-
-> Check the installed version in `pubspec.lock`. This skill targets Riverpod 3.x. On 2.x, codegen and Notifiers work the same way, but generated providers take typed refs (`FooRef ref`) instead of `Ref ref`, and there's no automatic retry or `ref.mounted`.
+**Persona:** You write generated Riverpod providers that are small and boring. Repositories return `Result`, providers turn it into plain values, and widgets switch on `AsyncValue`. Legacy `StateNotifier`, `StateProvider`, and `ChangeNotifierProvider` are out.
 
 ## Setup
 
 ```yaml
 dependencies:
-  flutter_riverpod: ^3.4.0
-  riverpod_annotation: ^4.0.0
+  flutter_riverpod: ^3.4.3
+  riverpod_annotation: ^4.0.7
 dev_dependencies:
-  build_runner: any
-  riverpod_generator: ^4.0.0
-  riverpod_lint: ^3.1.0   # enable it per riverpod_lint's README (analysis_options plugins:)
+  build_runner: ^2.16.2
+  riverpod_generator: ^4.0.9
+  riverpod_lint: ^3.1.9
 ```
 
-Verified together: flutter_riverpod 3.4.3, riverpod_annotation 4.0.7, riverpod_generator 4.0.9. Provider files only need `import "package:riverpod_annotation/riverpod_annotation.dart";`, which re-exports `Ref`. Widgets import `flutter_riverpod`.
+```yaml
+# analysis_options.yaml (top level)
+plugins:
+  riverpod_lint: ^3.1.9
+```
 
-`runApp(const ProviderScope(child: App()));`. Run `dart run build_runner watch -d` while developing.
+- Provider files import `package:riverpod_annotation/riverpod_annotation.dart`, which re-exports `Ref`. Widgets import `flutter_riverpod`.
+- Run `dart run build_runner watch -d` while developing. The `.g.dart` files are gitignored.
 
-## Providers
+## Where providers live
 
-In the feature-based layout (see `flutter-project-layout`), each feature's providers live in `features/<feature>/providers/`: DI providers for its Retrofit API and repositories, plus the Notifiers that own its state. Infrastructure providers (`dioProvider`, `routerProvider`) live in `core/`. Other features import a provider only through the owning feature's barrel file.
+| File | Holds |
+| --- | --- |
+| `lib/src/<feature>/repositories/<x>_repository_provider.dart` | The keepAlive repository provider, building its Retrofit API inline |
+| `lib/src/<feature>/providers/<x>_provider.dart` | Fetching providers, derived providers, and selection Notifiers. One file can hold closely related providers |
+| `lib/src/core/...` | Infrastructure: `dioProvider`, `routerProvider`, `sharedPreferencesProvider`, `darkThemeProvider` |
 
+## Fetching: unwrap the repository's Result
 
 ```dart
-part "products.g.dart";
-
-// Functional: wiring and simple fetches (read-only)
-@Riverpod(keepAlive: true)
-ProductsApi productsApi(Ref ref) => ProductsApi(ref.watch(dioProvider));
-
-@Riverpod(keepAlive: true)
-ProductsRepository productsRepository(Ref ref) => ProductsRepository(ref.watch(productsApiProvider));
-
+/// Bio, stats and recent games for the player with id [playerId].
 @riverpod
-Future<Product> product(Ref ref, String id) async =>   // family via parameters
-    (await ref.watch(productsRepositoryProvider).byId(id)).valueOrThrow();
+Future<PlayerLanding> player(Ref ref, int playerId) async {
+  final repo = ref.watch(playersRepositoryProvider);
 
-// Class-based: state + methods that mutate it
-@riverpod
-class Cart extends _$Cart {
-  @override
-  IList<Item> build() => const IListConst([]);
-
-  void add(Item item) => state = state.add(item);                      // IList returns a new list
-  void remove(String id) => state = state.removeWhere((i) => i.id == id);
-}
-
-@riverpod
-class ProductList extends _$ProductList {
-  @override
-  Future<IList<Product>> build() async =>
-      (await ref.watch(productsRepositoryProvider).page(1)).valueOrThrow();   // Result → AsyncValue
-
-  Future<void> addProduct(CreateProductRequest p) async {
-    final result = await ref.read(productsRepositoryProvider).create(p);
-    if (!ref.mounted) return;
-    switch (result) {
-      case Ok():
-        ref.invalidateSelf();            // refetch; or update state optimistically
-      case Err(:final failure):
-        ref.read(productListErrorsProvider.notifier).report(failure);   // surface without losing the list
-    }
-  }
+  final Result<PlayerLanding> result = await repo.getPlayer(playerId);
+  return switch (result) {
+    Ok(:final value) => value,
+    Err(:final failure) => throw failure,
+  };
 }
 ```
 
-- Generated providers are **autoDispose by default**. Use `@Riverpod(keepAlive: true)` for app-lifetime state (auth, settings, clients), or call `ref.keepAlive()` conditionally.
-- Family parameters must have value equality (primitives, records, freezed classes). A new `List` instance as a parameter creates a new provider every time.
-- `build()` is where dependencies are watched. Methods use `ref.read`.
+- An `Err`'s failure is thrown, so the provider becomes `AsyncError(failure)` and widgets match on the typed failure. This is the one sanctioned `throw` in app code (see `dart-error-handling`).
+- Family parameters are plain function parameters (`player(Ref ref, int playerId)`, used as `playerProvider(playerId)`). They must have value equality.
 
-## Immutability
+## Caching and derived providers
 
-- `state` is always a deeply immutable value: a freezed primary-constructor class, a record, a primitive, or an `IList`/`ISet`/`IMap`. Replace it (`state = state.copyWith(...)`, `state = state.add(item)`). Never mutate it in place: `state.add(x)` doesn't notify listeners, and it breaks every widget that assumed the old value was stable.
-- A Notifier has no mutable fields other than `state`. Dependencies are read through `ref`, and anything else that changes over time is part of `state`.
-- Lift UI state into notifiers too (selected tab, filters, expanded items, form drafts), scoped to the route with autoDispose. Don't keep it in a `ConsumerStatefulWidget`.
-- Only connector widgets (`ConsumerWidget`, `Consumer`) touch `ref`. Pass values and notifier methods down as plain props and callbacks to presentational `StatelessWidget`s.
-
-## Async-initialized dependencies: create in main.dart, inject with overrideWithValue
-
-Some app-wide objects can only be created asynchronously: `SharedPreferencesWithCache.create()`, `PackageInfo.fromPlatform()`, a loaded config, an initialized SDK. **Don't make them `FutureProvider`s.** Every consumer would then have to handle an `AsyncValue` for something that's ready before the first frame. Instead:
-
-1. Declare a **synchronous**, keepAlive provider whose body throws `UnimplementedError`. That only runs if someone forgets the override, which is a programmer mistake (see `dart-error-handling`).
-2. Create the values in `main.dart` before `runApp`, in parallel.
-3. Inject them with `overrideWithValue` on the root `ProviderScope`.
+Fetch once with keepAlive, then derive cheap views from the cached data:
 
 ```dart
-// core/storage/shared_preferences_provider.dart
-@Riverpod(keepAlive: true)
-SharedPreferencesWithCache sharedPreferences(Ref ref) =>
-    throw UnimplementedError("sharedPreferencesProvider must be overridden in main.dart");
+/// Number of players fetched per leaderboard.
+const int leaderboardLimit = 15;
 
+/// Every skater leaderboard in one request, kept so switching categories
+/// doesn't refetch.
 @Riverpod(keepAlive: true)
-PackageInfo packageInfo(Ref ref) =>
-    throw UnimplementedError("packageInfoProvider must be overridden in main.dart");
+Future<SkaterLeadersResponse> skaterLeaders(Ref ref) async {
+  final repo = ref.watch(leadersRepositoryProvider);
 
-// Downstream providers stay synchronous: no AsyncValue anywhere in the chain
-@Riverpod(keepAlive: true)
-SettingsRepository settingsRepository(Ref ref) => SettingsRepository(ref.watch(sharedPreferencesProvider));
+  final Result<SkaterLeadersResponse> result = await repo
+      .getCurrentSkaterLeaders(limit: leaderboardLimit);
+  return switch (result) {
+    Ok(:final value) => value,
+    Err(:final failure) => throw failure,
+  };
+}
+
+/// The leaderboard for the selected [leadersCategoryProvider], picked from
+/// the cached [skaterLeadersProvider] or [goalieLeadersProvider].
+@riverpod
+Future<Leaderboard> leaders(Ref ref) async {
+  final LeaderCategory category = ref.watch(leadersCategoryProvider);
+
+  return (
+    category: category,
+    leaders: switch (category) {
+      SkaterLeaderCategory() => (await ref.watch(skaterLeadersProvider.future))[category],
+      GoalieLeaderCategory() => (await ref.watch(goalieLeadersProvider.future))[category],
+    },
+  );
+}
 ```
 
+- Derived providers return the selection together with its data (a record such as `Leaderboard`). The UI can then keep showing the old list, labelled correctly, while the next one loads.
+- Grouping and sorting belong in derived providers, not widgets. Local mutable collections are fine while computing the result.
+
+## Parallel fetches
+
 ```dart
-// main.dart
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  // error handlers first (see dart-error-handling), so startup failures are reported
-  final (prefs, info) = await (
-    SharedPreferencesWithCache.create(
-      cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {"locale", "onboarded"}),
-    ),
-    PackageInfo.fromPlatform(),
+@riverpod
+Future<GameDetails> gameDetails(Ref ref, int gameId) async {
+  final repo = ref.watch(gameCenterRepositoryProvider);
+
+  final (Result<GameLanding> landing, Result<GameRightRail> rightRail) = await (
+    repo.getLanding(gameId),
+    repo.getRightRail(gameId),
   ).wait;
 
-  runApp(ProviderScope(
-    overrides: [
-      sharedPreferencesProvider.overrideWithValue(prefs),
-      packageInfoProvider.overrideWithValue(info),
-    ],
-    child: const App(),
-  ));
+  return (
+    landing: switch (landing) {
+      Ok(:final value) => value,
+      Err(:final failure) => throw failure,
+    },
+    rightRail: switch (rightRail) {
+      Ok(:final value) => value,
+      Err(:final failure) => throw failure,
+    },
+  );
 }
 ```
 
-- Use this only for things that are needed **app-wide** and are **fast** to create, because they delay the first frame. Keep the list short and await them together with the record `.wait`. A slow or feature-specific async value stays an `AsyncNotifier`/`FutureProvider` with a loading state.
-- Objects that can be constructed synchronously (`FlutterSecureStorage`, `Dio`, drift's lazily opened database) are ordinary providers and need no override.
-- Tests override the same providers with in-memory or fake instances. Forgetting the override fails loudly with the `UnimplementedError`.
+## Live refresh
 
-## Results into AsyncValue
-
-Repositories return `Future<Result<T>>` (see `dart-error-handling`). Providers convert results so that widgets see a plain `AsyncValue<T>`, never `AsyncValue<Result<T>>`:
-
-- **In `build()`** (and `FutureProvider` bodies): `return (await repo.load()).valueOrThrow();`. An `Err` becomes `AsyncError(failure)`. This is the only place app code throws.
-- **In mutation methods**: `state = (await repo.save(x)).toAsyncValue();`, after checking `ref.mounted`. When a failed mutation shouldn't replace loaded data, `switch` on the result and store the failure somewhere else (a dedicated field in the state, or a separate provider).
-- **Never use `AsyncValue.guard`.** `Result.guard` in the repository already captured the failure.
-- Widgets match on typed failures: `AsyncError(error: Offline()) => const OfflineBanner()`.
-
-## watch / read / listen
-
-| Use | Where |
-| --- | --- |
-| `ref.watch(p)` | In `build` (widgets and providers). Rebuilds on change. |
-| `ref.watch(p.select((s) => s.count))` | Rebuild only when a slice changes |
-| `ref.read(p)` / `ref.read(p.notifier)` | In callbacks (`onPressed`) and notifier methods. Never in `build`. |
-| `ref.listen(p, (prev, next) {...})` | Side effects: snackbars, navigation, analytics |
-
-## Consuming in widgets
+While data is changing by the minute, refetch on a timer:
 
 ```dart
-class const ProductsPage({super.key}) extends ConsumerWidget {
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    ref.listen(productListProvider, (_, next) {
-      if (next case AsyncError(:final error)) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("$error")));
-      }
-    });
+final bool anyLive = schedule.gameWeek
+    .expand((day) => day.games)
+    .any((game) => game.gameState.isOngoing);
+if (anyLive) {
+  final Timer timer = Timer(liveRefreshInterval, ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+}
 
-    return switch (ref.watch(productListProvider)) {
-      AsyncData(:final value) => ProductGrid(products: value),
-      AsyncError(:final error) => ErrorView(error, onRetry: () => ref.invalidate(productListProvider)),
-      AsyncLoading() => const Center(child: CircularProgressIndicator()),   // exhaustive: AsyncValue is sealed
+return schedule;
+```
+
+The interval is a constant next to the model it relates to (`const Duration liveRefreshInterval = Duration(seconds: 60);`).
+
+## Selection Notifiers
+
+UI selections (a tab, a view mode, a category) are small Notifiers with `select`-style methods:
+
+```dart
+/// Whether the standings are shown by division or league-wide.
+@riverpod
+class StandingsViewSelection extends _$StandingsViewSelection {
+  @override
+  StandingsView build() => .division;
+
+  void select(StandingsView view) {
+    state = view;
+  }
+}
+
+/// The leaderboard category the user picked. Remembers the last pick in each
+/// [LeaderGroup], so switching back returns to the category the user left it on.
+@riverpod
+class LeadersCategory extends _$LeadersCategory {
+  SkaterLeaderCategory _skater = .goals;
+  GoalieLeaderCategory _goalie = .wins;
+
+  @override
+  LeaderCategory build() => _skater;
+
+  void select(LeaderCategory category) {
+    switch (category) {
+      case SkaterLeaderCategory():
+        _skater = category;
+      case GoalieLeaderCategory():
+        _goalie = category;
+    }
+    state = category;
+  }
+
+  void selectGroup(LeaderGroup group) {
+    state = switch (group) {
+      .skaters => _skater,
+      .goalies => _goalie,
     };
   }
 }
 ```
 
-- **Always `switch` on `AsyncValue`; never use `.when`, `.maybeWhen`, `.whenOrNull`, `.whenData`, `.map`, `.maybeMap`, or `.mapOrNull`.** `AsyncValue` is sealed, so a `switch` expression over `AsyncData` / `AsyncError` / `AsyncLoading` is exhaustive. It can match typed failures (`AsyncError(error: Offline())`) and use `when` guards, and it reads like every other branch in the codebase:
+- `state` is an immutable value: an enum, a record, a freezed class, or an `IList`. Replace it, never mutate it.
+- **Private fields are allowed** for remembered choices that aren't what the UI shows (like `_skater` above). Everything the UI reads goes through `state`.
+
+## Async-created values: create in main.dart, inject with overrideWithValue
 
 ```dart
-// Bad
-ref.watch(productListProvider).when(
-  data: (products) => ProductGrid(products: products),
-  error: (e, _) => ErrorView(message: "$e"),
-  loading: () => const Spinner(),
-);
+/// Key-value storage, created once in `main` before the app starts and
+/// injected with `overrideWithValue`.
+@Riverpod(keepAlive: true)
+SharedPreferencesWithCache sharedPreferences(Ref ref) =>
+    throw UnimplementedError("Overridden in main with overrideWithValue");
+```
 
-// Good
-switch (ref.watch(productListProvider)) {
-  AsyncData(:final value) => ProductGrid(products: value),
-  AsyncError(error: AppFailure(:final userMessage)) => ErrorView(message: userMessage),
-  AsyncError() => const ErrorView(message: "Something went wrong."),
-  AsyncLoading() => const Spinner(),
-}
+`main.dart` creates the value and passes `sharedPreferencesProvider.overrideWithValue(preferences)` to the root `ProviderScope` (see `flutter-project-layout`). Everything that depends on it, like `DarkTheme.build`, reads it synchronously. Don't turn such values into `FutureProvider`s.
 
-// Side effects: if-case or a switch statement, not whenOrNull / maybeWhen
-ref.listen(checkoutProvider, (_, next) {
-  switch (next) {
-    case AsyncData(value: OrderPlaced(:final orderId)):
-      context.go("/orders/$orderId");
-    case AsyncError(:final error):
-      showFailureSnackBar(context, error);
-    case AsyncData() || AsyncLoading():
-      break;
+## Retry
+
+The root `ProviderScope` retries only transient failures:
+
+```dart
+retry: (retryCount, error) => switch (error) {
+  Offline() || TimeoutFailure() when retryCount < 3 => Duration(seconds: 1 << retryCount),
+  _ => null,
+},
+```
+
+Tests pass `retry: noRetry`, so failures settle immediately.
+
+## Consuming in widgets
+
+**Always `switch` on `AsyncValue`, and match the error first.** Never use `.when`, `.maybeWhen`, `.whenOrNull`, `.whenData`, `.map`, `.maybeMap`, or `.mapOrNull`.
+
+```dart
+class const LeadersList({super.key}) extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final leadersState = ref.watch(leadersProvider);
+
+    return switch (leadersState) {
+      AsyncValue(:final Object error) => ErrorView(
+        error: error,
+        onRetry: () {
+          // The failed request is in the cached group providers.
+          ref
+            ..invalidate(skaterLeadersProvider)
+            ..invalidate(goalieLeadersProvider);
+        },
+      ),
+      AsyncValue(value: (:final LeaderCategory category, :final IList<StatLeader> leaders)) =>
+        ListView.separated(
+          // Keyed by the loaded category, so a new leaderboard starts at the top.
+          key: ValueKey(category),
+          itemBuilder: (context, i) => LeaderRow(rank: i + 1, leader: leaders[i], category: category),
+          separatorBuilder: (context, i) => const Divider(height: 1),
+          itemCount: leaders.length,
+        ),
+      _ => const Center(child: CircularProgressIndicator()),
+    };
   }
-});
+}
 ```
 
-- To transform an `AsyncValue` (instead of `.whenData`), derive a new provider that `switch`es on the source, or `select` the slice you need: `ref.watch(cartProvider.select((cart) => cart.value?.items.length ?? 0))`.
-- Use `ConsumerStatefulWidget` only for controller leaves (`TextEditingController`, `AnimationController`) that mirror provider state. Use `Consumer` to scope rebuilds to a subtree.
-- When refreshing, `AsyncValue` keeps the previous data while loading (`isRefreshing`, `value`), so you can show stale data with an indicator instead of a blank spinner. Put the `AsyncData` case first, as in the example, to get this.
-- Riverpod 3 retries failed providers automatically with backoff. Retry only transient failures:
+- **Order matters:** `AsyncValue(:final Object error)` first, then `AsyncValue(:final T value)` (or record destructuring of `value`), then `_` for loading. While refreshing after data or an error, the previous value or error is still shown.
+- Retry by invalidating the provider that actually failed (`ref.invalidate(playerProvider(playerId))`, or the cached source provider).
+- **Refresh indicator** while new data loads over old data:
 
 ```dart
-ProviderScope(
-  retry: (retryCount, error) => switch (error) {
-    Offline() || TimeoutFailure() when retryCount < 3 => Duration(seconds: 1 << retryCount),
-    _ => null,                             // Unauthorized, NotFound, ParseFailure, ...: don't retry
-  },
-  child: const App(),
-);
+switch (leadersState) {
+  AsyncValue(isLoading: true, hasValue: true) => const LinearProgressIndicator(minHeight: 2),
+  _ => const Divider(height: 2),
+},
 ```
 
-Check the `retry` callback signature against the installed Riverpod version.
+- Side effects go in `ref.listen` with a `switch` statement, not in `build`.
 
-## Mutations and async gaps
+## watch / read / listen
 
-- After any `await` in a notifier, check `ref.mounted` before touching `state`.
-- For a mutation that should show its own progress, set `state = const AsyncLoading()`, then `state = (await repo.save(x)).toAsyncValue();` after checking `ref.mounted`.
+| Use | Where |
+| --- | --- |
+| `ref.watch(p)` | In `build` (widgets and providers). Rebuilds on change |
+| `ref.watch(p.future)` | In a provider that needs another provider's loaded value |
+| `ref.read(p.notifier).select(x)` | In callbacks (`onSelected`, `onChanged`). Never in `build` |
+| `ref.listen(p, (prev, next) {...})` | Side effects: snackbars, navigation |
+| `ref.invalidate(p)` / `ref.invalidateSelf()` | Retry buttons and timed refresh |
 
 ## Testing
 
-Override async-initialized providers exactly like `main.dart` does: `sharedPreferencesProvider.overrideWithValue(inMemoryPrefs)`.
-
-
 ```dart
-test("cart adds items", () {
-  final container = ProviderContainer.test(
-    overrides: [productsRepositoryProvider.overrideWithValue(FakeProductsRepository())   // implements ProductsRepository],
-  );
-  container.read(cartProvider.notifier).add(item);
-  expect(container.read(cartProvider), [item]);
-});
+void main() {
+  late FakeLeadersRepository repository;
+  late ProviderContainer container;
 
-testWidgets("shows products", (tester) async {
-  await tester.pumpWidget(ProviderScope(
-    overrides: [productListProvider.overrideWith(() => FakeProductList())],
-    child: const MaterialApp(home: ProductsPage()),
-  ));
-});
+  setUp(() {
+    repository = FakeLeadersRepository(
+      skaters: Ok(SkaterLeadersResponse(goals: _board(1), points: _board(2))),
+    );
+    container = ProviderContainer.test(
+      overrides: [leadersRepositoryProvider.overrideWithValue(repository)],
+      retry: noRetry,
+    );
+  });
+
+  Future<Leaderboard> read() {
+    container.listen(leadersProvider, (_, _) {});
+    return container.read(leadersProvider.future);
+  }
+
+  test("switching skater categories fetches skaters once", () async {
+    await read();
+    container.read(leadersCategoryProvider.notifier).select(SkaterLeaderCategory.points);
+    final Leaderboard board = await read();
+
+    expect(board.leaders, _board(2));
+    expect(repository.skaterCalls, 1);
+  });
+
+  test("a failed fetch surfaces the failure", () async {
+    repository.skaters = const Err(Offline());
+
+    await expectLater(read(), throwsA(isA<Offline>()));
+  });
+}
 ```
 
-`ProviderContainer.test()` (Riverpod 3) disposes itself when the test ends. On 2.x, create a `ProviderContainer` and call `addTearDown(container.dispose)`.
+- Override repository providers with fakes from `test/helpers/fakes.dart`, and pass `retry: noRetry`.
+- `container.listen(p, (_, _) {})` keeps an autoDispose provider alive while the test reads `p.future`.
+- Use `fake_async` for timer-based refresh (see `flutter-testing`).
 
 ## Anti-patterns
 
-- `ref.read` in `build` (it won't update), or `ref.watch` in callbacks.
-- Calling a Retrofit API from a provider or widget. APIs are only called from their repository.
-- Passing `WidgetRef` into repositories. Pass the values they need, or make them providers.
-- Global mutable singletons alongside Riverpod. Make them providers so they can be overridden in tests.
-- `.when` / `.maybeWhen` / `.whenOrNull` / `.whenData` / `.map` / `.maybeMap` / `.mapOrNull` on `AsyncValue`. Use `switch`.
-- Using the legacy `StateProvider`/`StateNotifierProvider`/`ChangeNotifierProvider` in new code (moved to `package:flutter_riverpod/legacy.dart` in 3.0).
+- `.when` / `.maybeWhen` / `.whenOrNull` / `.whenData` / `.map` on `AsyncValue`, instead of a `switch`.
+- Returning `Result` from a provider (`AsyncValue<Result<T>>`). Unwrap it.
+- `AsyncValue.guard`. `Result.guard` in the repository already caught the error.
+- Calling a Retrofit API or a repository from a widget. Go through a provider.
+- `ref.read` in `build`, or `ref.watch` in callbacks.
+- `FutureProvider`s for values that `main.dart` can create before `runApp`.
+- The legacy `StateProvider`/`StateNotifierProvider`/`ChangeNotifierProvider` (in `package:flutter_riverpod/legacy.dart` since 3.0).

@@ -1,10 +1,10 @@
 ---
 name: flutter-state-management
-description: "State management in Flutter with strict immutability and lifted state — lifting every meaningful value (selection, filters, form drafts, expanded flags, pagination) out of widgets into an owning notifier/bloc/view model scoped to app, feature, or route; deeply immutable state (freezed primary-constructor classes, IList/ISet/IMap from fast_immutable_collections, @immutable); pure state transitions; value equality; sealed loading/data/error states; connector vs presentational widgets; narrow subscriptions to avoid rebuild storms; choosing Riverpod, Bloc, or ValueNotifier MVVM. Use when designing state, choosing a library, reviewing state shape, or refactoring setState-heavy screens. For library APIs, load flutter-riverpod or flutter-bloc."
+description: "State management in Flutter with strict immutability and lifted state — lifting every meaningful value (selection, filters, form drafts, expanded flags, pagination) out of widgets into an owning notifier/bloc/view model scoped to app, feature, or route; deeply immutable state (freezed primary-constructor classes, IList/ISet/IMap from fast_immutable_collections, @immutable); pure state transitions; value equality; sealed loading/data/error states; self-connected components vs rows/sections that take values; narrow subscriptions to avoid rebuild storms; choosing Riverpod, Bloc, or ValueNotifier MVVM. Use when designing state, choosing a library, reviewing state shape, or refactoring setState-heavy screens. For library APIs, load flutter-riverpod or flutter-bloc."
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You lift state as high as it's meaningful, make it deeply immutable, and give each piece exactly one owner. Widgets render it deterministically. The library matters less than this discipline, so follow whatever the project already uses.
@@ -89,28 +89,15 @@ class CartViewModel extends ValueNotifier<CartState> {
 
 The view model holds no mutable fields other than its single `value`.
 
-## Connectors and presentational widgets
+## Where widgets read state
 
-```dart
-class const CartPage({super.key}) extends ConsumerWidget {   // connector: reads state, wires intents
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final items = ref.watch(cartProvider.select((s) => s.items));
-    final expanded = ref.watch(cartProvider.select((s) => s.expandedIds));
-    final cart = ref.read(cartProvider.notifier);
-    return CartList(items: items, expandedIds: expanded, onToggle: cart.toggleExpanded, onRemove: cart.remove);
-  }
-}
-
-class const CartList({super.key, required final IList<Item> items, ...}) extends StatelessWidget { ... }   // presentational
-```
-
-- Only connectors know about the state library. Presentational widgets get plain values and callbacks.
-- **Ownership is lifted, and subscriptions are narrow.** Select the slice each connector needs. Add more narrow connectors deeper in the tree when a frequently changing value would otherwise rebuild a big subtree.
+- **Self-connected components** (lists, toggles, chips) watch the provider they display and call its notifier. A screen composes them, so the screen itself usually doesn't watch anything.
+- **Rows and sections** take values and callbacks from the component that renders them.
+- Subscriptions stay narrow: a component watches the one provider it shows, and derived providers do the grouping and sorting, so a change rebuilds only that component (see `flutter-widgets`, `flutter-riverpod`).
 
 ## Where logic lives
 
-- **Widgets**: render props and forward intents. No business rules, no I/O, no meaningful mutable state.
+- **Widgets**: render state and forward intents to notifiers. No business rules, no I/O, no meaningful mutable state.
 - **Notifier / Bloc / View model**: the single owner. It applies pure transitions, calls repositories, and maps results into state.
 - **Repository**: data access and caching. It returns immutable models wrapped in `Result`.
 - Side effects (snackbars, navigation) run in listeners (`ref.listen`, `BlocListener`), never in `build`.
@@ -122,4 +109,4 @@ class const CartList({super.key, required final IList<Item> items, ...}) extends
 - [ ] State classes are freezed primary-constructor classes (or `@immutable`), with `IList`/`ISet`/`IMap` collections and value equality
 - [ ] No in-place mutation; transitions are pure and unit-tested
 - [ ] Sealed or `AsyncValue` states; no boolean-flag combinations
-- [ ] Only connector widgets touch the state library; subscriptions use `select`
+- [ ] Widgets read state only through providers; each component watches the narrowest provider it needs

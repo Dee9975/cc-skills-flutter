@@ -4,7 +4,7 @@ description: "Asynchronous Dart with async/await only (never Future.then, catchE
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You know Dart runs on a single-threaded event loop. Async code means "don't block the loop" and isolates mean "real parallelism", and you never mix the two up.
@@ -19,7 +19,7 @@ repo.load().then((user) => show(user)).catchError((e) => log(e)).whenComplete(hi
 
 // Good
 Future<void> load() async {
-  final result = await repo.load();         // Result.guard inside the repository
+  final Result<User> result = await repo.load();         // Result.guard inside the repository
   switch (result) {
     case Ok(:final value):
       show(value);
@@ -47,14 +47,14 @@ Static combinators that you `await` are fine: `Future.wait`, the record `.wait`,
 
 ```dart
 // Sequential: total time = a + b
-final user = await api.user(id);
-final posts = await api.posts(id);
+final User user = await api.user(id);
+final List<Post> posts = await api.posts(id);
 
 // Concurrent with typed results (Dart 3 record .wait)
 final (user, posts) = await (api.user(id), api.posts(id)).wait;
 
 // Homogeneous list
-final results = await Future.wait(ids.map(api.user));
+final List<User> results = await Future.wait(ids.map(api.user));
 ```
 
 - Add timeouts at I/O boundaries: `fetch().timeout(const Duration(seconds: 10))` inside `Result.guard`, which maps the `TimeoutException` to `TimeoutFailure`.
@@ -68,7 +68,7 @@ When a widget callback genuinely has to await (for example, showing a dialog and
 
 ```dart
 onPressed: () async {
-  final confirmed = await showDialog<bool>(context: context, builder: (_) => const ConfirmDialog());
+  final bool? confirmed = await showDialog<bool>(context: context, builder: (_) => const ConfirmDialog());
   if (!context.mounted || confirmed != true) return;
   notifier.delete(item.id);           // hand the intent to the owner
 },
@@ -112,10 +112,10 @@ Async does **not** make CPU work parallel. Anything over a few milliseconds (par
 
 ```dart
 // One-shot work (Dart 2.19+). Also works in Flutter.
-final data = await Isolate.run(() => jsonDecode(hugeString) as Map<String, dynamic>);
+final Map<String, dynamic> data = await Isolate.run(() => jsonDecode(hugeString) as Map<String, dynamic>);
 
 // Flutter's compute() is equivalent and also works on web (it runs on the main thread there)
-final parsed = await compute(parseUsers, body);
+final List<User> parsed = await compute(parseUsers, body);
 ```
 
 - The closure passed to `Isolate.run` must only capture sendable values. Avoid capturing `this` in a widget or a class that holds a `BuildContext`, controllers, or sockets. Use a top-level or static function when unsure.

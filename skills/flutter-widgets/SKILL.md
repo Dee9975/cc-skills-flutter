@@ -1,10 +1,10 @@
 ---
 name: flutter-widgets
-description: "Flutter widget design with strict immutability and deterministic builds — StatelessWidget by default, state lifted out of widgets (values in, callbacks out), controlled components, pure build methods (no DateTime.now, Random, globals, or I/O), StatefulWidget only for framework-owned objects (TextEditingController, AnimationController, FocusNode, ScrollController) synced from lifted state, extracting widgets instead of helper methods, const constructors, keys, BuildContext rules, state-driven forms and validation, declarative animations. Use when building, splitting, or reviewing widgets, or when removing setState and widget-owned state."
+description: "Flutter widget design with strict immutability and deterministic builds — screens as Scaffold layout shells, self-connected components that watch one provider, rows and sections that take values and callbacks (ConsumerWidget only for themed colors), state lifted out of widgets, controlled components, pure build methods (no DateTime.now, Random, globals, or I/O), StatefulWidget only for framework-owned objects (TextEditingController, AnimationController, FocusNode, ScrollController) synced from lifted state, extracting widgets instead of helper methods, const constructors, keys, BuildContext rules, state-driven forms and validation, declarative animations. Use when building, splitting, or reviewing widgets, or when removing setState and widget-owned state."
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You build widgets as pure, deterministic functions of their inputs. Immutable configuration goes in, a widget tree comes out, and user intent leaves through callbacks. Widgets never own the truth. They receive it.
@@ -12,7 +12,7 @@ metadata:
 ## The rules
 
 1. **Every widget is immutable and uses a primary constructor**: `class const PriceRow({super.key, required final String label}) extends StatelessWidget { ... }`. Fields are declared `final` in the header, the constructor is `const`, `super.key` comes first, and collections passed in are treated as read-only (never call `add`/`remove`/`sort` on a list you received). `Widget` is already `@immutable`. Make the `must_be_immutable` lint an error (see `dart-lint`).
-2. **StatelessWidget by default.** State is lifted to the state layer (notifier, bloc, view model) and scoped as high as it's meaningful: app, feature, or route. Widgets get **values in** and **callbacks out** (`onChanged`, `onSelected`, `onSubmit`).
+2. **State lives in providers, not widgets.** State is lifted to the state layer (notifiers, providers) and scoped as high as it's meaningful: app, feature, or route. Widgets either read it from a provider (self-connected components) or get **values in** and **callbacks out** (rows and sections).
 3. **Deterministic `build`.** The same constructor arguments and inherited values always produce the same tree. `build` never reads `DateTime.now()`, `Random()`, mutable globals or singletons, `Platform.*`, or any I/O. Anything that varies is passed in as a value (current time, seeded random results, platform flags), usually from the state layer or an InheritedWidget.
 4. **StatefulWidget is only for framework-owned mutable objects** that need a lifecycle: `TextEditingController`, `AnimationController`, `ScrollController`, `PageController`, `TabController`, `FocusNode`. They live in a small leaf widget that **syncs from** lifted state in `didUpdateWidget` and **reports to** it through callbacks. The source of truth stays outside.
 5. **No meaningful values in `State` fields.** A `State` doesn't store the selected tab, expanded/collapsed flags, form values, loading flags, filters, or pagination. If losing the value on rebuild, rotation, or navigation would change what the user sees, it's lifted state.
@@ -36,7 +36,7 @@ class const FilterChips({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Wrap(
-        spacing: spacingSm,
+        spacing: spaceMD,
         children: [
           for (final c in categories)
             FilterChip(
@@ -92,11 +92,48 @@ class _SearchFieldState extends State<SearchField> {
 - Dispose every controller and `FocusNode` in `dispose`, before `super.dispose()`.
 - `flutter_hooks` (`useTextEditingController`, `useAnimationController`) is an acceptable way to remove this boilerplate. The same rule applies: hooks hold framework objects only, never lifted state.
 
-## Connectors and presentational widgets
+## Screens and components
 
-- **Connector widgets** (usually the route or page widget, or a few narrow ones under it) read the state layer: `ref.watch(...)`, `BlocBuilder`, `ListenableBuilder`. They map state to props and wire callbacks to notifier or bloc methods.
-- **Presentational widgets** (everything below) take plain values and callbacks. They don't know about providers, blocs, or repositories. They're trivially const, reusable, and testable.
-- Ownership is lifted. Subscriptions are narrow: connect with `select` close to where a value is displayed, so lifting state never causes whole-screen rebuilds (see `flutter-performance`).
+**Screens** (`screens/`) are layout shells: a `Scaffold` + `SafeArea` holding a title and the feature's components. A screen is a `StatelessWidget` unless it takes a route parameter and fetches with it (`PlayerDetailsScreen(playerId)` watches `playerProvider(playerId)`).
+
+```dart
+class const LeadersScreen({super.key}) extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final leadersState = ref.watch(leadersProvider);
+
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: .stretch,
+          children: [
+            const Padding(
+              padding: .fromLTRB(spaceXL, spaceMD, spaceXL, 0),
+              child: Text("Leaders", style: AppTextStyles.title1Bold),
+            ),
+            const LeaderGroupToggle(),
+            const LeaderCategoryChips(),
+            // While a new category loads the old list stays visible, so show
+            // progress in place of the divider. Both are 2 px tall.
+            switch (leadersState) {
+              AsyncValue(isLoading: true, hasValue: true) => const LinearProgressIndicator(minHeight: 2),
+              _ => const Divider(height: 2),
+            },
+            const Expanded(child: LeadersList()),
+          ],
+        ),
+      ),
+    );
+  }
+}
+```
+
+**Components** (`components/`) come in two kinds:
+
+- **Self-connected components** are lists, toggles, chips, and switches that own one piece of the screen end to end. They watch their provider, render the error/data/loading states (see `flutter-riverpod`), call notifier methods, retry with `ref.invalidate`, and navigate with `unawaited(context.push(...))`. Examples: `LeadersList`, `LeaderCategoryChips`, `StandingsViewToggle`, `DarkThemeSwitch`.
+- **Rows and sections** take values and callbacks (`LeaderRow(rank:, leader:, category:, onTap:)`, `GameDetailsView(landing:, rightRail:)`). They don't watch data providers. Many are still `ConsumerWidget`s, but only to read themed colors (`ref.textSecondary`, see `flutter-theming`).
+
+Watch the narrowest provider, as close as possible to where its value is shown, so a change rebuilds only that component (see `flutter-performance`).
 
 ## Composition rules
 
@@ -154,6 +191,6 @@ Don't keep the truth in `Form`/`GlobalKey<FormState>`/`validator:`, since those 
 - [ ] No `setState` holding meaningful values; only controller leaves are stateful
 - [ ] Widgets use primary constructors (`class const X({super.key, required final T field}) extends ...`); received collections are never mutated
 - [ ] `build` is deterministic: no `DateTime.now()`, `Random`, globals, or I/O
-- [ ] Presentational widgets take values and callbacks, not providers, blocs, or repositories
+- [ ] Screens are layout shells; self-connected components own one provider each; rows and sections take values and callbacks
 - [ ] Form values and validation errors live in the state layer
 - [ ] Every controller/FocusNode disposed; no `_buildX()` helper methods

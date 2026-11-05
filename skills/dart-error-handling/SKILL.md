@@ -1,231 +1,269 @@
 ---
 name: dart-error-handling
-description: "Result-based error handling for Dart and Flutter — a sealed Result<T> (Ok / Err) with Result.guard(future) that never throws, a sealed AppFailure hierarchy mapped from DioException, TimeoutException, FormatException, PlatformException, and unknown errors, pattern matching on results with switch, composing fallible steps with async/await (one guarded private async method, or await + switch per Result), repositories returning Future<Result<T>>, converting results into Riverpod AsyncValue (Result.toAsyncValue, Result.valueOrThrow at the build boundary), no try/catch outside Result.guard, user-facing messages via an exhaustive userMessage getter on AppFailure, global handlers (FlutterError.onError, PlatformDispatcher.instance.onError) for genuine bugs, and crash reporting. Use when designing failure handling, writing repositories, handling API or platform errors, or reviewing try/catch and throw usage."
+description: "Result-based error handling for Dart and Flutter — a sealed Result<T> (Ok / Err) with Result.guard(future) that never throws, a sealed AppFailure hierarchy mapped from DioException, TimeoutException, FormatException, PlatformException, and unknown errors, pattern matching on results with switch, freezed Ok/Err and failure classes, repositories returning Future<Result<T>> (multi-step work in one guarded private method), providers unwrapping with switch and throwing the failure for AsyncError, a shared ErrorView, no try/catch outside Result.guard, user-facing messages via an exhaustive userMessage getter on AppFailure, global handlers (FlutterError.onError, PlatformDispatcher.instance.onError) for genuine bugs, and crash reporting. Use when designing failure handling, writing repositories, handling API or platform errors, or reviewing try/catch and throw usage."
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You never let failures travel as exceptions. Every operation that can fail returns a `Result` the caller has to pattern-match on, so the compiler forces every failure to be handled, and the UI shows a typed failure instead of a stack trace.
 
 ## The rules
 
-1. **Everything that can fail returns `Future<Result<T>>`** (or `Result<T>`): repositories (wrapping Retrofit APIs, storage, platform channels).
-2. **`Result.guard` is the only `try`/`catch` in the codebase.** Third-party code (dio, Retrofit, plugins, `jsonDecode`) still throws, and `Result.guard` turns that into an `Err` at the lowest layer.
-3. **Callers pattern-match** with `switch` (exhaustive over `Ok`/`Err` and over the sealed `AppFailure`). There's no `if (result.isOk)` or `!` unwrapping.
-4. **Don't throw** in app code. The only exceptions: `valueOrThrow()` inside a Riverpod `build()` (see below), `fromJson` factories rejecting invalid JSON (caught by the surrounding `guard`), `UnimplementedError` in placeholder providers that `main.dart` overrides (see `flutter-riverpod`), and `ArgumentError`/`StateError` for programmer misuse. Those last are bugs, not failures.
-5. **Bugs aren't failures.** A `Result` models expected failures (offline, unauthorized, bad data). Genuine bugs still reach the global handlers and crash reporting.
+1. **Everything that can fail returns `Future<Result<T>>`**: repositories (wrapping Retrofit APIs, storage, platform channels).
+2. **`Result.guard` is the only `try`/`catch` in the codebase.** Third-party code (dio, Retrofit, plugins, JSON parsing) still throws, and `Result.guard` turns that into an `Err` at the lowest layer.
+3. **Callers pattern-match** with `switch`, which is exhaustive over `Ok`/`Err` and over the sealed `AppFailure`.
+4. **Don't throw in app code**, with four exceptions:
+   - A provider throwing the `failure` of an `Err`, which is how Riverpod gets an `AsyncError` (see below).
+   - `fromJson` rejecting invalid JSON (caught by the surrounding `guard`).
+   - `UnimplementedError` in placeholder providers that `main.dart` overrides.
+   - `ArgumentError`/`StateError` for programmer misuse. These are bugs, not failures.
+5. **Bugs aren't failures.** A `Result` models expected failures (offline, not found, bad data). Genuine bugs still reach the global handlers and crash reporting.
 
-## The Result type (core/result/result.dart)
+## The Result type (lib/src/core/result/result.dart)
 
-`Result`, `AppFailure`, and the failure subclasses live together in one file. Everything they need, including the Riverpod conversions, the Dio mapping, and the UI message, is a method on those classes. There are no helper functions or extensions.
+`Result`, `AppFailure`, and every failure live in one file. `Ok`, `Err`, and the failures are freezed primary-constructor classes, so they get value equality and `toString` for free.
 
 ```dart
 import "dart:async";
 
 import "package:dio/dio.dart";
 import "package:flutter/services.dart";
+import "package:freezed_annotation/freezed_annotation.dart";
 import "package:riverpod_annotation/riverpod_annotation.dart";
 
-@immutable
+part "result.freezed.dart";
+
 sealed class Result<T> {
   const Result();
 
-  /// Awaits [future] and captures its outcome. Never throws.
   static Future<Result<T>> guard<T>(Future<T> future) async {
     try {
       return Ok(await future);
-    } catch (error, stackTrace) {   // the only catch in the app
+    } catch (error, stackTrace) {
       return Err(AppFailure.from(error, stackTrace));
     }
   }
 
-  /// Transforms the value of an [Ok]; passes an [Err] through untouched.
-  Result<R> map<R>(R Function(T value) transform) => switch (this) {
-        Ok(:final value) => Ok(transform(value)),
-        Err(:final failure) => Err(failure),
-      };
-
-  /// For notifier methods: `state = result.toAsyncValue();`
   AsyncValue<T> toAsyncValue() => switch (this) {
-        Ok(:final value) => AsyncData(value),
-        Err(:final failure) => AsyncError(failure, failure.stackTrace),
-      };
-
-  /// For `build()` only: Riverpod turns the thrown failure into AsyncError(failure).
-  T valueOrThrow() => switch (this) {
-        Ok(:final value) => value,
-        Err(:final failure) => Error.throwWithStackTrace(failure, failure.stackTrace),
-      };
+    Ok(:final value) => AsyncData(value),
+    Err(:final failure) => AsyncError(failure, failure.stackTrace),
+  };
 }
 
-final class Ok<T> extends Result<T> {
-  const Ok(this.value);
-  final T value;
+@freezed
+final class const Ok<T>(final T value) extends Result<T> with _$Ok<T>;
 
-  @override
-  bool operator ==(Object other) => other is Ok<T> && other.value == value;
-  @override
-  int get hashCode => Object.hash(Ok, value);
-}
-
-final class Err<T> extends Result<T> {
-  const Err(this.failure);
-  final AppFailure failure;
-
-  @override
-  bool operator ==(Object other) => other is Err<T> && other.failure == failure;
-  @override
-  int get hashCode => Object.hash(Err, failure);
-}
+@freezed
+final class const Err<T>(final AppFailure failure)
+    extends Result<T>
+    with _$Err<T>;
 ```
 
-The failure case is called `Err` rather than `Error`, because `Error` is a `dart:core` class and shadowing it would break `ArgumentError`, `StateError`, and `Error.throwWithStackTrace` across the codebase.
-
-`guard` takes the `Future` itself: `Result.guard(_api.me())`. Build the call's arguments before the `guard` line whenever building them could throw, since anything thrown while creating the future happens before `guard` is running.
+- The failure case is called `Err` rather than `Error`, because `Error` is a `dart:core` class.
+- `guard` takes the `Future` itself: `Result.guard(_api.getLanding(gameId))`. Build arguments on the lines before `guard`, since anything thrown while creating the future happens before `guard` is running.
+- Keep `Result` this small. Add a method only when several call sites need the same thing.
 
 ## Failures (same file)
 
 ```dart
-sealed class AppFailure implements Exception {   // Exception only so valueOrThrow can hand it to Riverpod
-  const AppFailure([this.stackTrace = .empty]);
-  final StackTrace stackTrace;
+sealed class AppFailure implements Exception {
+  const AppFailure();
 
-  /// Maps anything thrown by third-party code to a typed failure.
-  factory AppFailure.from(Object error, StackTrace stackTrace) => switch (error) {
-        AppFailure() => error,
-        DioException() => _fromDio(error, stackTrace),
-        TimeoutException() => TimeoutFailure(stackTrace),
-        FormatException() || TypeError() => ParseFailure(error, stackTrace),
-        PlatformException(:final code, :final message) => PlatformFailure(code, message, stackTrace),
-        _ => UnknownFailure(error, stackTrace),
-      };
+  factory from(Object error, StackTrace stackTrace) => switch (error) {
+    AppFailure() => error,
+    DioException() => _fromDio(error, stackTrace),
+    TimeoutException() => TimeoutFailure(stackTrace),
+    FormatException() || TypeError() => ParseFailure(error, stackTrace),
+    PlatformException(:final code, :final message) => PlatformFailure(code, message, stackTrace),
+    _ => UnknownFailure(error, stackTrace),
+  };
 
   // Exhaustive over DioExceptionType: a new dio version that adds a type fails to compile here.
   static AppFailure _fromDio(DioException e, StackTrace st) => switch (e.type) {
-        .connectionTimeout || .receiveTimeout || .sendTimeout || .transformTimeout => TimeoutFailure(st),
-        .connectionError => Offline(st),
-        .cancel => Cancelled(st),
-        .badResponse => switch (e.response?.statusCode) {
-            401 => Unauthorized(st),
-            404 => NotFound(st),
-            final code => ServerFailure(code, e.response?.statusMessage ?? "Request failed", st),
-          },
-        .badCertificate || .unknown => UnknownFailure(e, st),
-      };
+    .connectionTimeout || .receiveTimeout || .sendTimeout || .transformTimeout => TimeoutFailure(st),
+    .connectionError => Offline(st),
+    .cancel => Cancelled(st),
+    .badResponse => switch (e.response?.statusCode) {
+      404 => NotFound(st),
+      final code => ServerFailure(code, e.response?.statusMessage ?? "Request failed", st),
+    },
+    .badCertificate || .unknown => UnknownFailure(e, st),
+  };
+
+  StackTrace get stackTrace;
 
   /// What the UI shows. Exhaustive: a new failure type won't compile until it has a message.
   String get userMessage => switch (this) {
-        Offline() => "No internet connection.",
-        TimeoutFailure() => "The server took too long to respond.",
-        Unauthorized() => "Please sign in again.",
-        NotFound() => "We couldn't find that.",
-        ServerFailure(:final message) => message,
-        Cancelled() || ParseFailure() || PlatformFailure() || UnknownFailure() => "Something went wrong.",
-      };
+    Offline() => "No internet connection.",
+    TimeoutFailure() => "The server took too long to respond.",
+    NotFound() => "We couldn't find that.",
+    ServerFailure(:final message) => message,
+    Cancelled() || ParseFailure() || PlatformFailure() || UnknownFailure() => "Something went wrong.",
+  };
 }
 
-final class Offline extends AppFailure { const Offline([super.stackTrace]); }
-final class TimeoutFailure extends AppFailure { const TimeoutFailure([super.stackTrace]); }
-final class Cancelled extends AppFailure { const Cancelled([super.stackTrace]); }
-final class Unauthorized extends AppFailure { const Unauthorized([super.stackTrace]); }
-final class NotFound extends AppFailure { const NotFound([super.stackTrace]); }
-final class ServerFailure extends AppFailure {
-  const ServerFailure(this.statusCode, this.message, [super.stackTrace]);
-  final int? statusCode;
-  final String message;
-}
-final class ParseFailure extends AppFailure {
-  const ParseFailure(this.error, [super.stackTrace]);
-  final Object error;
-}
-final class PlatformFailure extends AppFailure {
-  const PlatformFailure(this.code, this.message, [super.stackTrace]);
-  final String code;
-  final String? message;
-}
-final class UnknownFailure extends AppFailure {
-  const UnknownFailure(this.error, [super.stackTrace]);
-  final Object error;
-}
+@freezed
+final class const Offline([@override final StackTrace stackTrace = .empty])
+    extends AppFailure
+    with _$Offline;
+
+@freezed
+final class const TimeoutFailure([@override final StackTrace stackTrace = .empty])
+    extends AppFailure
+    with _$TimeoutFailure;
+
+@freezed
+final class const Cancelled([@override final StackTrace stackTrace = .empty])
+    extends AppFailure
+    with _$Cancelled;
+
+@freezed
+final class const NotFound([@override final StackTrace stackTrace = .empty])
+    extends AppFailure
+    with _$NotFound;
+
+@freezed
+final class const ServerFailure(
+  final int? statusCode,
+  final String message, [
+  @override final StackTrace stackTrace = .empty,
+]) extends AppFailure with _$ServerFailure;
+
+@freezed
+final class const ParseFailure(
+  final Object error, [
+  @override final StackTrace stackTrace = .empty,
+]) extends AppFailure with _$ParseFailure;
+
+@freezed
+final class const PlatformFailure(
+  final String code,
+  final String? message, [
+  @override final StackTrace stackTrace = .empty,
+]) extends AppFailure with _$PlatformFailure;
+
+@freezed
+final class const UnknownFailure(
+  final Object error, [
+  @override final StackTrace stackTrace = .empty,
+]) extends AppFailure with _$UnknownFailure;
 ```
 
-- Add feature-specific failures as new subclasses (`InvalidCredentials`, `OutOfStock`). Because the hierarchy is sealed, `userMessage` and every other exhaustive `switch` over `AppFailure` fail to compile until the new case is handled.
-- Report `UnknownFailure` and `ParseFailure` to crash reporting in `AppFailure.from`, since they usually point at a bug or an API contract change.
-- Never show an error's `toString()`. The UI shows `failure.userMessage`.
+- Each failure stores its stack trace as an optional positional field with a `.empty` default, so tests can write `const Err(Offline())`.
+- **APIs with authentication:** add `final class const Unauthorized([...]) extends AppFailure`, a `401 => Unauthorized(st)` case in `_fromDio`, and its `userMessage` (see `dart-networking`).
+- Add feature-specific failures the same way. The sealed hierarchy makes `userMessage`, and every other exhaustive switch, fail to compile until the new case is handled.
 
-## Using results
+## Repositories return results
 
 ```dart
-final class const AuthRepository(final AuthApi _api, final TokenStore _tokens) {
-  // One call: guard it and return the model Retrofit produced
-  Future<Result<User>> me() => Result.guard(_api.me());
-
-  // Several third-party steps: one private async method with plain awaits, guarded once.
-  // The first step that throws becomes the Err.
-  Future<Result<User>> login({required String email, required String password}) async =>
-      Result.guard(_login(LoginRequest(email: email, password: password)));
-
-  Future<User> _login(LoginRequest request) async {
-    final tokens = await _api.login(request);
-    await _tokens.save(access: tokens.accessToken, refresh: tokens.refreshToken);
-    return _api.me();
+class const GameCenterRepository(final GameCenterApi _api) {
+  /// Landing data for the game with id [gameId].
+  Future<Result<GameLanding>> getLanding(int gameId) {
+    return Result.guard(_api.getLanding(gameId));
   }
 }
 
-// Composing methods that already return Result: await each one, return early on Err
-Future<Result<Receipt>> checkout(Cart cart) async {
-  switch (await _orders.create(cart)) {
-    case Ok(value: final order):
-      return _payments.charge(order);
-    case Err(:final failure):
-      return Err(failure);
+class const TeamsRepository(final TeamsApi _api) {
+  /// Standings for every team on [date], or today when [date] is null.
+  Future<Result<IList<TeamStanding>>> getStandings([DateTime? date]) {
+    return Result.guard(_fetchStandings(date));
   }
-}
 
-// Caller: pattern-match; both cases must be handled
-switch (await repository.login(email: email, password: password)) {
-  case Ok(:final value):
-    session = SignedIn(value);
-  case Err(failure: Unauthorized()):
-    form = form.copyWith(error: "Wrong email or password");
-  case Err(:final failure):
-    form = form.copyWith(error: failure.userMessage);
+  // Several steps: one private async method with plain awaits, guarded once.
+  Future<IList<TeamStanding>> _fetchStandings(DateTime? date) async {
+    final String day = switch (date) {
+      null => TeamsApi.today,
+      _ => TeamsApi.formatDate(date),
+    };
+
+    final response = await _api.getStandings(day);
+    return response.standings;
+  }
 }
 ```
 
-## Riverpod: results become plain AsyncValue
+## Providers unwrap results
 
-Widgets never see `Ok`/`Err`. Notifiers convert results with `toAsyncValue()` / `valueOrThrow()`, so widgets pattern-match on `AsyncData` / `AsyncError` / `AsyncLoading` as usual. The failure sits in `AsyncError.error`.
+Providers turn a `Result` into a plain value. For an `Err` they throw the failure, which is how Riverpod produces `AsyncError(failure)`:
 
 ```dart
 @riverpod
-class Profile extends _$Profile {
-  @override
-  Future<User> build() async => (await ref.watch(authRepositoryProvider).me()).valueOrThrow();
+Future<PlayerLanding> player(Ref ref, int playerId) async {
+  final repo = ref.watch(playersRepositoryProvider);
 
-  Future<void> rename(String name) async {
-    state = const AsyncLoading();
-    final result = await ref.read(authRepositoryProvider).rename(name);
-    if (!ref.mounted) return;
-    state = result.toAsyncValue();
-  }
+  final Result<PlayerLanding> result = await repo.getPlayer(playerId);
+  return switch (result) {
+    Ok(:final value) => value,
+    Err(:final failure) => throw failure,
+  };
 }
-
-// Widget: ordinary AsyncValue matching, with typed failures
-return switch (ref.watch(profileProvider)) {
-  AsyncData(:final value) => ProfileView(user: value),
-  AsyncError(error: Offline()) => const OfflineBanner(),
-  AsyncError(error: AppFailure(:final userMessage)) => ErrorView(message: userMessage),
-  AsyncError() => const ErrorView(message: "Something went wrong."),   // a bug, not an AppFailure
-  AsyncLoading() => const Center(child: CircularProgressIndicator()),
-};
 ```
 
-- `valueOrThrow()` is the only sanctioned throw in app code, and it's only for `build()` or `FutureProvider` bodies, where throwing is how Riverpod produces `AsyncError`.
-- Never use Riverpod's `AsyncValue.guard`. `Result.guard` already did the catching, and the repository already returned a `Result`.
-- Riverpod 3 retries failed providers automatically. Limit retries to transient failures (see `flutter-riverpod`).
+- This `throw failure` in a provider body is the sanctioned throw. Widgets never see `Ok`/`Err`, only `AsyncValue<T>` (see `flutter-riverpod`).
+- In Notifier methods that set `state` directly, use `state = result.toAsyncValue();`.
+- Widgets show failures with the shared `ErrorView`, which reads `userMessage`:
+
+```dart
+/// Centered error message with a retry button.
+///
+/// Shows [AppFailure.userMessage] when [error] is an [AppFailure], and a
+/// generic message otherwise.
+class const ErrorView({
+  super.key,
+  required final Object error,
+  required final VoidCallback onRetry,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final String message = switch (error) {
+      AppFailure(:final userMessage) => userMessage,
+      _ => "Something went wrong.",
+    };
+
+    return Center(
+      child: Padding(
+        padding: const .all(spaceXL),
+        child: Column(
+          mainAxisSize: .min,
+          children: [
+            Text(message, textAlign: .center),
+            const SizedBox(height: spaceXL),
+            FilledButton(onPressed: onRetry, child: const Text("Retry")),
+          ],
+        ),
+      ),
+    );
+  }
+}
+```
+
+- Never use Riverpod's `AsyncValue.guard`. `Result.guard` already did the catching.
+- Riverpod 3 retries failed providers automatically. `main.dart` limits retries to `Offline` and `TimeoutFailure` (see `flutter-project-layout`).
+
+## Fire-and-forget writes
+
+When a write shouldn't block the UI, update state first, then save in the background and log a failure:
+
+```dart
+void set(bool dark) {
+  state = dark;
+  unawaited(_save(dark));
+}
+
+Future<void> _save(bool dark) async {
+  final Result<void> result = await Result.guard(
+    ref.read(sharedPreferencesProvider).setBool(storageKey, dark),
+  );
+  switch (result) {
+    case Ok():
+      break;
+    case Err(:final failure):
+      log("Saving the theme failed", error: failure);
+  }
+}
+```
 
 ## Bloc: results become states
 
@@ -235,8 +273,6 @@ emit(switch (await _repo.search(query)) {
   Err(:final failure) => SearchFailure(failure),
 });
 ```
-
-Every async UI state renders loading, data, and a failure state.
 
 ## Global handlers (genuine bugs only)
 
@@ -265,7 +301,7 @@ void main() {
 ## Review checklist
 
 - [ ] Every fallible function returns `Result<T>` / `Future<Result<T>>`
-- [ ] No `try`/`catch` outside `Result.guard`; no `throw` except `valueOrThrow()` in `build()`, `fromJson` validation, and misuse errors
+- [ ] No `try`/`catch` outside `Result.guard`; no `throw` except providers throwing an `Err`'s failure, `fromJson` validation, placeholder providers, and misuse errors
 - [ ] Results are consumed with exhaustive `switch`; no ignored `Future<Result>`
 - [ ] Notifiers expose `AsyncValue<T>`, never `AsyncValue<Result<T>>`
 - [ ] New failure types extend the sealed `AppFailure`, and their messages are handled

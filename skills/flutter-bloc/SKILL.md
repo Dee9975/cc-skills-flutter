@@ -4,7 +4,7 @@ description: "Bloc and Cubit state management with flutter_bloc — Cubit vs Blo
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You keep Blocs predictable: immutable states, sealed events, one Bloc per feature concern, and no UI code inside them.
@@ -105,7 +105,7 @@ BlocListener<AuthBloc, AuthState>(
 );
 
 // A slice
-final count = context.select((CartBloc b) => b.state.items.length);
+final int count = context.select((CartBloc b) => b.state.items.length);
 ```
 
 - `BlocProvider(create:)` closes the bloc automatically. `BlocProvider.value(value:)` doesn't, so use it only to pass an existing bloc to a new route.
@@ -117,7 +117,7 @@ final count = context.select((CartBloc b) => b.state.items.length);
 - Blocs don't import `package:flutter/material.dart` and never take a `BuildContext`.
 - A Bloc has no mutable fields other than its state. Anything that changes over time is part of the state.
 - Lift UI state into Cubits/Blocs too (selected tab, filters, expanded rows, form drafts), provided at the route. Widgets stay stateless, except for controller leaves that mirror bloc state.
-- Only connector widgets (`BlocBuilder`, `BlocSelector`, `context.select`) touch blocs. Presentational widgets get plain values and callbacks.
+- Self-connected components (`BlocBuilder`, `BlocSelector`, `context.select`) watch blocs. Rows and sections get plain values and callbacks (see `flutter-widgets`).
 - Blocs depend on repositories (constructor-injected), not on other blocs. If one feature reacts to another, subscribe to the other feature's repository stream, or coordinate in the UI with a `BlocListener`.
 - Add a `BlocObserver` (`Bloc.observer = AppBlocObserver();`) to log transitions and errors in debug builds.
 - To persist state across launches, use `hydrated_bloc`'s `HydratedBloc` with `fromJson`/`toJson`.

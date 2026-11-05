@@ -4,7 +4,7 @@ description: "Dart analyzer and linting — analysis_options.yaml structure, cho
 license: MIT
 metadata:
   author: Matiss Kalnins
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 **Persona:** You treat a clean `dart analyze` as non-negotiable. Rules are tuned once in `analysis_options.yaml`. Code doesn't get littered with ignores.
@@ -12,15 +12,15 @@ metadata:
 ## Recommended analysis_options.yaml (Flutter app)
 
 ```yaml
-include: package:flutter_lints/flutter.yaml   # pure Dart: package:lints/recommended.yaml
+include: package:flutter_lints/flutter.yaml
 
 analyzer:
   language:
-    strict-casts: true        # no implicit casts from dynamic
-    strict-inference: true    # no inferred dynamic
-    strict-raw-types: true    # no List without <T>
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
   errors:
-    must_be_immutable: error              # @immutable classes (incl. all widgets) with non-final fields
+    must_be_immutable: error
     avoid_equals_and_hash_code_on_mutable_classes: error
     prefer_final_fields: error
     prefer_final_locals: error
@@ -33,37 +33,45 @@ analyzer:
     - "**/*.g.dart"
     - "**/*.freezed.dart"
     - "**/*.mocks.dart"
-    - "lib/l10n/generated/**"
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
+    - linux/**
 
 linter:
   rules:
-    omit_local_variable_types: false     # conflicts with typed mutable locals (`int count = 0;`)
+    omit_local_variable_types: false
     always_declare_return_types: true
-    always_use_package_imports: true     # own code only through barrels (see flutter-project-layout)
+    always_use_package_imports: true
     avoid_equals_and_hash_code_on_mutable_classes: true
     avoid_dynamic_calls: true
     avoid_print: true
     cancel_subscriptions: true
     close_sinks: true
-    discarded_futures: true              # an ignored Future<Result> is an ignored failure
+    discarded_futures: true
     only_throw_errors: true
-    exhaustive_cases: true               # enum-like classes must be switched exhaustively
-    no_default_cases: true               # no default/_ on enum switches: new values become compile errors
+    exhaustive_cases: true
+    no_default_cases: true
     prefer_const_constructors: true
     prefer_const_constructors_in_immutables: true
     prefer_const_declarations: true
     prefer_const_literals_to_create_immutables: true
     prefer_final_fields: true
-    prefer_if_null_operators: true       # `x ?? y`, not `x == null ? y : x`
+    prefer_if_null_operators: true
     prefer_final_in_for_each: true
     prefer_final_locals: true
-    prefer_double_quotes: true           # always "…"; single quotes only when the string contains a double quote
-    prefer_single_quotes: false          # conflicts with prefer_double_quotes; very_good_analysis enables it
+    prefer_double_quotes: true
+    prefer_single_quotes: false
     sort_child_properties_last: true
     unawaited_futures: true
-    unnecessary_await_in_return: true
     use_build_context_synchronously: true
     use_super_parameters: true
+
+plugins:
+  riverpod_lint: ^3.1.9
 
 formatter:
   page_width: 80
@@ -87,12 +95,12 @@ Agents writing code in this style must never emit `var`, even in tests, examples
 
 ### Enforcing Result over exceptions
 
-The project rule is: failures travel as `Result<T>`, and `Result.guard` in `lib/core/result/` is the only `try`/`catch` (see `dart-error-handling`). `unawaited_futures` and `discarded_futures` stop a `Future<Result>` from being dropped. Add a CI check that rejects `catch` anywhere else:
+The project rule is: failures travel as `Result<T>`, and `Result.guard` in `lib/src/core/result/` is the only `try`/`catch` (see `dart-error-handling`). `unawaited_futures` and `discarded_futures` stop a `Future<Result>` from being dropped. Add a CI check that rejects `catch` anywhere else:
 
 ```bash
-# fails on try/catch outside lib/core/result/ (generated files excluded)
+# fails on try/catch outside lib/src/core/result/ (generated files excluded)
 ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
-    '\bcatch\b|\bon [A-Z][A-Za-z]*(Exception|Error)\b' lib | grep -v '^lib/core/result/'
+    '\bcatch\b|\bon [A-Z][A-Za-z]*(Exception|Error)\b' lib | grep -v '^lib/src/core/result/'
 ```
 
 ### Enforcing async/await over Future callbacks
@@ -136,9 +144,9 @@ Your own enums can't be listed generically. Catch those in review. The check can
 The project rule is: your own code is imported only through `core/core.dart` and the feature barrels, with package imports (see `flutter-project-layout`). Enable `always_use_package_imports` to ban relative imports, and add a CI check for imports that reach past a barrel:
 
 ```bash
-# fails on imports of individual files inside core/ or a feature (barrels only)
+# fails on imports of individual files inside lib/src/<core or feature>/ (barrels only)
 ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
-    '^import "package:[a-z_]+/(core|features/[a-z_]+)/[a-z_]+/' lib test
+    '^import "package:[a-z_]+/src/[a-z_]+/[a-z_]+/' lib test
 ```
 
 ### Enforcing double quotes
@@ -156,7 +164,7 @@ The project rule is: no `else`/`else if`. Use `switch`, `if case`, or guard clau
 ```bash
 # fails on any else / else if in Dart sources (generated files excluded)
 ! grep -rnE --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' \
-    '\belse\b' lib test integration_test
+    '\belse\b' lib test integration_test | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//'   # skip comment lines
 ```
 
 ### Rule sets
