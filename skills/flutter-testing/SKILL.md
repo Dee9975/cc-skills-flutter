@@ -95,7 +95,7 @@ Map<String, dynamic> fixture(String name) {
 /// Refresh a fixture by saving the endpoint's response over its file.
 void main() {
   test("standings", () {
-    final StandingsResponse response = StandingsResponse.fromJson(fixture("standings"));
+    final StandingsResponse response = .fromJson(fixture("standings"));
 
     expect(response.standings, hasLength(32));
     final TeamStanding first = response.standings.first;
@@ -116,7 +116,7 @@ void main() {
     });
 
     test("missing fields use their defaults", () {
-      final StandingsResponse response = StandingsResponse.fromJson({
+      final StandingsResponse response = .fromJson({
         "standings": [<String, dynamic>{}],
       });
 
@@ -232,10 +232,10 @@ IList<StatLeader> _board(int id) => IList([StatLeader(id: id)]);
 /// Loads the schedule, then lets [elapsed] pass on a fake clock and
 /// returns how many times it was fetched.
 int fetchesAfter(ScheduleResponse schedule, Duration elapsed) {
-  final FakeScheduleRepository repository = FakeScheduleRepository(schedule: Ok(schedule));
+  final FakeScheduleRepository repository = .new(schedule: Ok(schedule));
 
   fakeAsync((async) {
-    final ProviderContainer container = ProviderContainer.test(
+    final ProviderContainer container = .test(
       overrides: [scheduleRepositoryProvider.overrideWithValue(repository)],
       retry: noRetry,
     );

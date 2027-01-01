@@ -44,8 +44,8 @@ part "dio_provider.g.dart";
 Dio dio(Ref ref) => Dio(
   BaseOptions(
     baseUrl: Env.webApiUrl,
-    connectTimeout: const Duration(seconds: 10),
-    receiveTimeout: const Duration(seconds: 20),
+    connectTimeout: const .new(seconds: 10),
+    receiveTimeout: const .new(seconds: 20),
     headers: {"Accept": "application/json"},
   ),
 );
@@ -184,8 +184,8 @@ class SessionExpiry extends _$SessionExpiry {
 @Riverpod(keepAlive: true)
 Dio plainDio(Ref ref) => Dio(BaseOptions(
       baseUrl: Env.webApiUrl,
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 20),
+      connectTimeout: const .new(seconds: 10),
+      receiveTimeout: const .new(seconds: 20),
       headers: {"Accept": "application/json"},
     ));
 

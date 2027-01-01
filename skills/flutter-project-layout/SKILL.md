@@ -132,7 +132,7 @@ Future<void> main() async {
     ProviderScope(
       overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
       retry: (retryCount, error) => switch (error) {
-        Offline() || TimeoutFailure() when retryCount < 3 => Duration(
+        Offline() || TimeoutFailure() when retryCount < 3 => .new(
           seconds: 1 << retryCount,
         ),
         _ => null,
@@ -165,7 +165,7 @@ class const App({super.key}) extends ConsumerWidget {
 ```dart
 // lib/src/core/env/env.dart
 abstract final class Env {
-  static const String webApiUrl = String.fromEnvironment("WEB_API_URL");
+  static const String webApiUrl = .fromEnvironment("WEB_API_URL");
 }
 ```
 

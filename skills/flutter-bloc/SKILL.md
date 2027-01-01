@@ -53,7 +53,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     on<QueryChanged>(
       _onQuery,
       // debounce (stream_transform), then cancel the previous search (bloc_concurrency)
-      transformer: (events, mapper) => restartable<QueryChanged>().call(events.debounce(const Duration(milliseconds: 300)), mapper),
+      transformer: (events, mapper) => restartable<QueryChanged>().call(events.debounce(const .new(milliseconds: 300)), mapper),
     );
     on<Cleared>((_, emit) => emit(const SearchIdle()));
   }
@@ -129,7 +129,7 @@ blocTest<SearchBloc, SearchState>(
   "emits loading then success",
   build: () => SearchBloc(FakeSearchRepository(hits: IList([hit1]))),
   act: (bloc) => bloc.add(QueryChanged("flutter")),
-  wait: const Duration(milliseconds: 300),   // debounce
+  wait: const .new(milliseconds: 300),   // debounce
   expect: () => [const SearchLoading(), SearchSuccess(IList([hit1]))],
 );
 ```

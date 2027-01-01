@@ -73,12 +73,12 @@ class const ScheduleGame({
 
   /// 1 preseason, 2 regular season, 3 playoffs.
   final int gameType = 0,
-  final LocalizedName venue = const LocalizedName(),
+  final LocalizedName venue = const .new(),
   final DateTime? startTimeUTC,
   @JsonKey(unknownEnumValue: GameState.unknown)
   final GameState gameState = .unknown,
   final IList<TvBroadcast> tvBroadcasts = const IListConst([]),
-  final ScheduleTeam homeTeam = const ScheduleTeam(),
+  final ScheduleTeam homeTeam = const .new(),
 
   /// Only set once the game has ended.
   final GameOutcome? gameOutcome,
@@ -119,7 +119,7 @@ targets:
 
 ```dart
 /// How often live data refetches while a game is about to start or in progress.
-const Duration liveRefreshInterval = Duration(seconds: 60);
+const Duration liveRefreshInterval = .new(seconds: 60);
 
 /// Where a game is in its lifecycle, from `gameState`.
 enum GameState {

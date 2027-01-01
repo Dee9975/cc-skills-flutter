@@ -1,6 +1,6 @@
 ---
 name: dart-code-style
-description: "Dart code style and naming conventions from Effective Dart — dart format (tall style), lowerCamelCase/UpperCamelCase/snake_case rules, file and library naming, imports ordering, simplicity (no top-level helper functions, no extensions on own types, no speculative abstraction — helpers are private methods on the owning class), double-quoted strings only, dot shorthands for enums and static members (.center, .all(8), .fromSeed), no var (final, const, or an explicit type for mutable variables), type annotations, doc comments (///), private members, getters, cascades, collection literals, and control flow with switch expressions, if-case, and guard clauses instead of if/else chains. Use when writing or reviewing Dart/Flutter code, naming things, or settling style questions. Analyzer configuration lives in dart-lint."
+description: "Dart code style and naming conventions from Effective Dart — dart format (tall style), lowerCamelCase/UpperCamelCase/snake_case rules, file and library naming, imports ordering, simplicity (no top-level helper functions, no extensions on own types, no speculative abstraction — helpers are private methods on the owning class), double-quoted strings only, dot shorthands for enums, static members, and constructors (.center, .fromSeed, .new()), no var (final, const, or an explicit type for mutable variables), type annotations, doc comments (///), private members, getters, cascades, collection literals, and control flow with switch expressions, if-case, and guard clauses instead of if/else chains. Use when writing or reviewing Dart/Flutter code, naming things, or settling style questions. Analyzer configuration lives in dart-lint."
 license: MIT
 metadata:
   author: Matiss Kalnins
@@ -129,7 +129,7 @@ abstract final class StatFormat {
 }
 ```
 
-- **Top-level constants are fine** for values shared within a feature: `const int leaderboardLimit = 15;`, `const double leaderRankWidth = 28;`, `const Duration liveRefreshInterval = Duration(seconds: 60);`. Put them next to the code that defines their meaning, with a `///` comment.
+- **Top-level constants are fine** for values shared within a feature: `const int leaderboardLimit = 15;`, `const double leaderRankWidth = 28;`, `const Duration liveRefreshInterval = .new(seconds: 60);`. Put them next to the code that defines their meaning, with a `///` comment.
 - **Local functions are fine** when one function needs a small helper only it uses (the router's `playerDetails` builder).
 - **No extensions on your own types.** Put the method in the class (`CartState.add`, `Result.toAsyncValue`). Use extensions only to add behavior to types you don't own, and only when it's used in several places.
 - **Inline one-off logic.** A two-line expression used once stays where it's used. Extract a private method only when it names a real step (`_login`, `_freshToken`), is reused, or keeps a method readable.
@@ -156,7 +156,9 @@ class const CartState({final IList<Item> items = const IListConst([])}) with _$C
 
 ## Dot shorthands (Dart 3.10+)
 
-**Use the `.` shorthand wherever the expected type is known.** That covers enum values, static constants and getters, static methods, and named constructors:
+**Use [dot shorthands](https://dart.dev/language/dot-shorthands) when the expected type provides the member.** Check the package’s minimum SDK in `pubspec.yaml` and any file-level language override first. Keep qualified names below Dart 3.10.
+
+Use `.member` for enum values and static fields or getters, `.name(...)` for static methods and named constructors, and `.new(...)` for unnamed constructors. Preserve explicit `const` outside constant contexts.
 
 ```dart
 // Bad
@@ -179,21 +181,23 @@ Where the shorthand works:
 | Position | Example |
 | --- | --- |
 | Arguments | `textAlign: .center`, `fit: .cover`, `fontWeight: .bold`, `padding: const .symmetric(horizontal: spaceXL, vertical: spaceMD)` |
+| Unnamed constructors | `const Duration timeout = .new(seconds: 10);`, `delay: const .new(seconds: 1)` for a `Duration` parameter |
+| Typed collection elements | `const List<Duration> delays = [.zero, .new(seconds: 1)];` |
 | Switch cases and patterns | `case .active:`, `.paid => "Paid"`, `Order(status: .shipped)` |
-| The right-hand side of `==` / `!=` | `status == .archived` |
+| The direct right-hand side of `==` / `!=` | `status == .archived` |
 | Return values and `=>` bodies with a declared return type | `Status parse(String s) => .unknown;` |
 | Typed declarations and parameter defaults | `final Duration timeout = .zero;`, `[this.stackTrace = .empty]`, `final ProductStatus status = .unknown` |
 | Annotations with typed parameters | `@JsonSerializable(fieldRename: .snake)` |
 | Static methods and getters of the expected type | `final int n = .parse(raw);`, `width: .infinity` |
 
-Flutter's abstract parameter types forward the common members, so `padding: .all(8)`, `margin: .symmetric(...)`, `alignment: .center`, and `borderRadius: .circular(8)` work even though the parameters are typed `EdgeInsetsGeometry`, `AlignmentGeometry`, and `BorderRadiusGeometry`.
+Check the Flutter SDK supported by the project. For example, `padding: const .all(spaceMD)` requires the `EdgeInsetsGeometry.all` factory on the parameter type. Keep `const EdgeInsets.all(spaceMD)` on SDKs without it.
 
 Keep the longhand when:
 
 - **There's no expected type.** `final status = Status.active;` stays longhand. Don't add a type annotation just to use a shorthand.
 - **The member lives on a different class than the expected type**: `Colors.red` (expects `Color`), `Icons.add` (expects `IconData`), and `SizedBox.shrink()` where a `Widget` is expected.
 - **The parameter is typed `Object`/`Enum`**: `@JsonKey(unknownEnumValue: ProductStatus.unknown)`.
-- **It's an unnamed constructor.** Write `Color(0xFF3D5AFE)`, not `.new(0xFF3D5AFE)`. `.new(...)` compiles, but hides which type is being built.
+- **The comparison does not provide context.** Write `status == .active`. A shorthand on the left or inside a conditional on the right cannot infer the enum type from the comparison.
 
 ## Control flow: pattern matching over if/else
 
@@ -314,7 +318,7 @@ Widget build(BuildContext context, WidgetRef ref) {
 - [ ] No top-level helper functions or extensions on own types; logic lives in methods on the owning class
 - [ ] No speculative abstractions, wrappers, or copy-only model layers
 - [ ] Double-quoted strings only
-- [ ] Dot shorthands for enum values, static members, and named constructors wherever the type is known
+- [ ] Dot shorthands for enum values, static members, and constructors (including `.new`) wherever the expected type provides the member
 - [ ] No stray `dynamic`
 - [ ] Classes immutable: `final` fields, unmodifiable collections, no setters
 - [ ] Public API has `///` docs and explicit types

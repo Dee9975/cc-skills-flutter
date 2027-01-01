@@ -32,24 +32,24 @@ Raw colors named after the color itself. They have no light or dark meaning, and
 /// `ref.textSecondary`, …) instead.
 abstract final class AppColors {
   // Brand.
-  static const Color prussianBlue = Color(0xFF000022);
-  static const Color deepNavy = Color(0xFF001242);
-  static const Color oceanBlue = Color(0xFF0094C6);
-  static const Color balticBlue = Color(0xFF005E7C);
-  static const Color inkBlack = Color(0xFF040F16);
+  static const Color prussianBlue = .new(0xFF000022);
+  static const Color deepNavy = .new(0xFF001242);
+  static const Color oceanBlue = .new(0xFF0094C6);
+  static const Color balticBlue = .new(0xFF005E7C);
+  static const Color inkBlack = .new(0xFF040F16);
 
   // Neutrals and status colours for the light theme.
-  static const Color snow = Color(0xFFF6FAFE);
-  static const Color slate700 = Color(0xFF40484C);
-  static const Color red = Color(0xFFBA1A1A);
+  static const Color snow = .new(0xFFF6FAFE);
+  static const Color slate700 = .new(0xFF40484C);
+  static const Color red = .new(0xFFBA1A1A);
 
   // Neutrals and status colours for the dark theme.
-  static const Color frost = Color(0xFFE6EEF3);
-  static const Color slate300 = Color(0xFF9DB0BC);
-  static const Color sky = Color(0xFF6FC8EA);
-  static const Color salmon = Color(0xFFFFB4AB);
+  static const Color frost = .new(0xFFE6EEF3);
+  static const Color slate300 = .new(0xFF9DB0BC);
+  static const Color sky = .new(0xFF6FC8EA);
+  static const Color salmon = .new(0xFFFFB4AB);
 
-  static const Color white = Color(0xFFFFFFFF);
+  static const Color white = .new(0xFFFFFFFF);
 }
 ```
 
@@ -154,21 +154,21 @@ Spacings are plain global constants: `padding: const .symmetric(horizontal: spac
 /// No colour is set, so text uses the default text colour unless a
 /// `copyWith(color: ref.…)` adds one.
 abstract final class AppTextStyles {
-  static const TextStyle title1 = TextStyle(fontSize: 24, fontWeight: .w500);
-  static const TextStyle title2 = TextStyle(fontSize: 20, fontWeight: .w500);
-  static const TextStyle title3 = TextStyle(fontSize: 16, fontWeight: .w500);
+  static const TextStyle title1 = .new(fontSize: 24, fontWeight: .w500);
+  static const TextStyle title2 = .new(fontSize: 20, fontWeight: .w500);
+  static const TextStyle title3 = .new(fontSize: 16, fontWeight: .w500);
 
-  static const TextStyle title1Bold = TextStyle(fontSize: 24, fontWeight: .w700);
-  static const TextStyle title2Bold = TextStyle(fontSize: 20, fontWeight: .w700);
-  static const TextStyle title3Bold = TextStyle(fontSize: 16, fontWeight: .w700);
+  static const TextStyle title1Bold = .new(fontSize: 24, fontWeight: .w700);
+  static const TextStyle title2Bold = .new(fontSize: 20, fontWeight: .w700);
+  static const TextStyle title3Bold = .new(fontSize: 16, fontWeight: .w700);
 
-  static const TextStyle paragraph1 = TextStyle(fontSize: 16, fontWeight: .w400);
-  static const TextStyle paragraph2 = TextStyle(fontSize: 14, fontWeight: .w400);
-  static const TextStyle paragraph3 = TextStyle(fontSize: 12, fontWeight: .w400);
+  static const TextStyle paragraph1 = .new(fontSize: 16, fontWeight: .w400);
+  static const TextStyle paragraph2 = .new(fontSize: 14, fontWeight: .w400);
+  static const TextStyle paragraph3 = .new(fontSize: 12, fontWeight: .w400);
 
-  static const TextStyle paragraph1Bold = TextStyle(fontSize: 16, fontWeight: .w700);
-  static const TextStyle paragraph2Bold = TextStyle(fontSize: 14, fontWeight: .w700);
-  static const TextStyle paragraph3Bold = TextStyle(fontSize: 12, fontWeight: .w700);
+  static const TextStyle paragraph1Bold = .new(fontSize: 16, fontWeight: .w700);
+  static const TextStyle paragraph2Bold = .new(fontSize: 14, fontWeight: .w700);
+  static const TextStyle paragraph3Bold = .new(fontSize: 12, fontWeight: .w700);
 }
 ```
 
@@ -184,7 +184,7 @@ abstract final class AppTextStyles {
 /// [AppColorPairs] as [AppColorsRef]. App code uses `ref.<colour>` and
 /// [AppTextStyles] instead of reading the theme.
 abstract final class AppTheme {
-  static final ThemeData light = ThemeData(
+  static final ThemeData light = .new(
     // The seed fills the roles not set below, e.g. container colours.
     colorScheme: ColorScheme.fromSeed(seedColor: AppColorPairs.primary.light).copyWith(
       primary: AppColorPairs.primary.light,
@@ -198,7 +198,7 @@ abstract final class AppTheme {
     textTheme: _textTheme,
   );
 
-  static final ThemeData dark = ThemeData(
+  static final ThemeData dark = .new(
     colorScheme: ColorScheme.fromSeed(
       seedColor: AppColorPairs.primary.dark,
       brightness: .dark,
@@ -216,7 +216,7 @@ abstract final class AppTheme {
 
   // label* stay Flutter's defaults: buttons, chips and navigation labels
   // use them and keep their look.
-  static const TextTheme _textTheme = TextTheme(
+  static const TextTheme _textTheme = .new(
     headlineSmall: AppTextStyles.title1,
     titleLarge: AppTextStyles.title2,
     titleMedium: AppTextStyles.title3,

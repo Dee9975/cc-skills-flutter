@@ -64,7 +64,7 @@ class const SearchField({
 }
 
 class _SearchFieldState extends State<SearchField> {
-  late final TextEditingController _controller = TextEditingController(text: widget.query);
+  late final TextEditingController _controller = .new(text: widget.query);
 
   @override
   void didUpdateWidget(SearchField oldWidget) {

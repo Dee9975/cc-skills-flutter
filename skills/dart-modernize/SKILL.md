@@ -112,7 +112,7 @@ class Temperature(final double celsius) {
 
 - Wildcards: `onTap: (_, _) {}` and `final (_, second) = pair;`
 - Digit separators: `const maxBytes = 10_000_000;`
-- Dot shorthands (3.10+): `mainAxisAlignment: .center`, `padding: const .symmetric(horizontal: spaceXL, vertical: spaceMD)`, `case .active:`, `status == .archived`. Use them wherever the expected type is known (rules in `dart-code-style`). When migrating, rewrite `EnumType.value` / `Type.namedConstructor(...)` in typed positions to `.value` / `.namedConstructor(...)`.
+- [Dot shorthands](https://dart.dev/language/dot-shorthands) (3.10+). When the expected type supplies the member, migrate `Type.value` to `.value`, `Type.name(...)` to `.name(...)`, and `Type(...)` to `.new(...)`. For example, `const Duration timeout = .new(seconds: 10);`. Keep the type name when inference depends on it (see `dart-code-style`).
 - Null-aware elements: `[?maybeWidget]`, `{"k": ?maybeValue}`.
 
 ## Migrating legacy code

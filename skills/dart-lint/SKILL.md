@@ -129,7 +129,7 @@ The project rule is: `AsyncValue` is consumed with `switch` only (see `flutter-r
 
 ### Enforcing dot shorthands
 
-The project rule is: use `.` shorthands for enum values, static members, and named constructors wherever the type is known (see `dart-code-style`). No analyzer lint exists for this (checked against Dart 3.13), so add a CI check for the most common Flutter longhands in argument, case, and `==` positions:
+On Dart 3.10+, use dot shorthands for enum values, static members, and constructors (including `.new`) when the expected type provides the member (see `dart-code-style`). The following CI check flags common qualified Flutter members.
 
 ```bash
 # fails on longhand Flutter enums/constructors where a dot shorthand works
@@ -137,7 +137,7 @@ The project rule is: use `.` shorthands for enum values, static members, and nam
     '(:|==|!=|case|=>)[[:space:]]*(const[[:space:]]+)?(MainAxisAlignment|CrossAxisAlignment|MainAxisSize|TextAlign|TextOverflow|FontWeight|BoxFit|Clip|Axis|Brightness|ThemeMode|EdgeInsets|BorderRadius|Alignment)\.' lib test
 ```
 
-Your own enums can't be listed generically. Catch those in review. The check can't see types, so a rare map literal with a `dynamic` value (`{"align": Alignment.center}`) needs to be restructured.
+Review unnamed constructors and project enums manually. The check cannot infer types. Exclude false positives where a qualified name is required, such as a value in a `Map<String, dynamic>`.
 
 ### Enforcing barrel imports
 

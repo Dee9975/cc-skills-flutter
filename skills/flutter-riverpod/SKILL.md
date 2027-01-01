@@ -132,14 +132,14 @@ final bool anyLive = schedule.gameWeek
     .expand((day) => day.games)
     .any((game) => game.gameState.isOngoing);
 if (anyLive) {
-  final Timer timer = Timer(liveRefreshInterval, ref.invalidateSelf);
+  final Timer timer = .new(liveRefreshInterval, ref.invalidateSelf);
   ref.onDispose(timer.cancel);
 }
 
 return schedule;
 ```
 
-The interval is a constant next to the model it relates to (`const Duration liveRefreshInterval = Duration(seconds: 60);`).
+The interval is a constant next to the model it relates to (`const Duration liveRefreshInterval = .new(seconds: 60);`).
 
 ## Selection Notifiers
 
@@ -207,7 +207,7 @@ The root `ProviderScope` retries only transient failures:
 
 ```dart
 retry: (retryCount, error) => switch (error) {
-  Offline() || TimeoutFailure() when retryCount < 3 => Duration(seconds: 1 << retryCount),
+  Offline() || TimeoutFailure() when retryCount < 3 => .new(seconds: 1 << retryCount),
   _ => null,
 },
 ```
