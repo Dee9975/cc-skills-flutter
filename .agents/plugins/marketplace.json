@@ -1,0 +1,20 @@
+{
+  "name": "cc-skills-flutter",
+  "interface": {
+    "displayName": "Flutter and Dart Skills"
+  },
+  "plugins": [
+    {
+      "name": "cc-skills-flutter",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

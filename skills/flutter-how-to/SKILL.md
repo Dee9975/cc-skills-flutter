@@ -1,7 +1,6 @@
 ---
 name: flutter-how-to
-description: "Flutter and Dart skills orchestrator — active on any Flutter or Dart coding, review, debug, or setup task (pubspec.yaml, .dart files, lib/, test/). Reads the task and loads the most relevant cc-skills-flutter skills together: building a screen loads flutter-widgets + flutter-layout + flutter-state-management; fixing jank loads flutter-performance + flutter-troubleshooting; adding an API client loads dart-networking + dart-json-serialization + dart-error-handling. Also resolves overlaps between skills and can add a 'Required Flutter skills' block to a project's CLAUDE.md (/flutter-how-to configure)."
-user-invocable: true
+description: "Flutter and Dart skills orchestrator — active on any Flutter or Dart coding, review, debug, or setup task (pubspec.yaml, .dart files, lib/, test/). Reads the task and loads the most relevant cc-skills-flutter skills together: building a screen loads flutter-widgets + flutter-layout + flutter-state-management; fixing jank loads flutter-performance + flutter-troubleshooting; adding an API client loads dart-networking + dart-json-serialization + dart-error-handling. Also resolves overlaps between skills and can add a 'Required Flutter skills' block to a project's AGENTS.md (Codex) or CLAUDE.md (Claude Code) on request."
 license: MIT
 metadata:
   author: Matiss Kalnins
@@ -31,6 +30,8 @@ metadata:
 If any skill's guidance seems to conflict with these, these win. For example, never fix a performance problem by moving state back into a `StatefulWidget`. Narrow the subscription instead.
 
 ## Skill loading
+
+In Codex, read each matching skill from `../<name>/SKILL.md` relative to this file. The table uses the directory names without the plugin prefix.
 
 | Intent | Primary | Also load |
 | --- | --- | --- |
@@ -79,7 +80,12 @@ Before choosing, check `pubspec.yaml`:
 
 ## Configure mode
 
-When invoked as `/flutter-how-to configure`, add this block to the project's `CLAUDE.md` (create it if missing), listing only the skills that match the project's dependencies:
+Only configure project instructions when explicitly asked. Choose the file for the active agent:
+
+- Codex (`$cc-skills-flutter:flutter-how-to configure`) uses `AGENTS.md`.
+- Claude Code (`/cc-skills-flutter:flutter-how-to configure` or `/flutter-how-to configure`) uses `CLAUDE.md`.
+
+Create the file in the project root if missing. Add or update a single `## Required Flutter skills` section, preserving unrelated content and leaving the other agent's file alone. Adapt this example to the project's dependencies and omit skills that don't apply.
 
 ```markdown
 ## Required Flutter skills

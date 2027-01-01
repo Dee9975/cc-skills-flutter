@@ -2,7 +2,7 @@
 
 Opinionated Flutter/Dart skills for bigger projects.
 
-These Claude Code skills teach your agent one consistent, no-nonsense way to build Flutter apps:
+These skills for Codex and Claude Code teach your agent one consistent, no-nonsense way to build Flutter apps:
 
 - **Feature-based folders.** `lib/src/core/` for shared infrastructure, and one folder per feature under `lib/src/` owning its Retrofit API, models, repository, providers, screens, and components, all exported from one barrel file.
 - **Simple data layer.** Retrofit API → one concrete repository → Riverpod providers. No abstract repositories, use cases, or mappers.
@@ -15,14 +15,29 @@ These Claude Code skills teach your agent one consistent, no-nonsense way to bui
 
 ## Install
 
+Requires Dart 3.13+.
+
+### Codex
+
+Run these commands in your terminal with the Codex CLI installed.
+
+```sh
+codex plugin marketplace add Dee9975/cc-skills-flutter
+codex plugin add cc-skills-flutter@cc-skills-flutter
+```
+
+To test a local checkout, replace `Dee9975/cc-skills-flutter` in the first command with the absolute path to the checkout.
+
+Start a new Codex session in your Flutter project. Enter `$cc-skills-flutter:flutter-how-to configure` to add project guidance to `AGENTS.md`.
+
+### Claude Code
+
 ```
 /plugin marketplace add Dee9975/cc-skills-flutter
 /plugin install cc-skills-flutter@cc-skills-flutter
 ```
 
-Then run `/flutter-how-to configure` inside your project.
-
-Requires Dart 3.13+.
+Then run `/cc-skills-flutter:flutter-how-to configure` inside your project to add guidance to `CLAUDE.md`.
 
 ## License
 

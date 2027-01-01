@@ -8,4 +8,4 @@
 - The reference project is https://github.com/Dee9975/nhl_app. Examples follow its structure (`lib/src/core`, `lib/src/<feature>`) and conventions.
 - Examples must compile against current stable Dart/Flutter. Gate version-specific advice ("Dart 3.8+", "Riverpod 3") and tell the agent to check `pubspec.yaml` / `pubspec.lock`.
 - When adding a skill, add it to the routing table in `skills/flutter-how-to/SKILL.md`.
-- Bump `version` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` for every release.
+- Bump `version` in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and `.codex-plugin/plugin.json` for every release.
