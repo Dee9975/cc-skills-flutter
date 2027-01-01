@@ -1,6 +1,6 @@
 ---
 name: flutter-troubleshooting
-description: "Systematic debugging for Flutter and Dart — reading error messages and stack traces, flutter doctor, flutter clean, common runtime errors (RenderFlex overflow, setState after dispose, null check operator, unbounded constraints, 'Looking up a deactivated widget's ancestor', 'No Material widget found', Navigator/Scaffold context errors), Gradle/AGP/Kotlin/JDK build failures, CocoaPods and Xcode build failures, hot reload limits, platform-specific bugs, DevTools (Inspector, debugger, logging, network), and release-only crashes (obfuscation, ProGuard/R8, missing permissions). Use when something is broken, crashes, won't build, or behaves differently between debug and release."
+description: "Systematic debugging for Flutter and Dart — live app inspection with the Dart and Flutter MCP server, reading error messages and stack traces, flutter doctor, flutter clean, common runtime errors (RenderFlex overflow, setState after dispose, null check operator, unbounded constraints, 'Looking up a deactivated widget's ancestor', 'No Material widget found', Navigator/Scaffold context errors), Gradle/AGP/Kotlin/JDK build failures, CocoaPods and Xcode build failures, hot reload limits, platform-specific bugs, DevTools (Inspector, debugger, logging, network), and release-only crashes (obfuscation, ProGuard/R8, missing permissions). Use when something is broken, crashes, won't build, or behaves differently between debug and release."
 license: MIT
 metadata:
   author: Matiss Kalnins
@@ -15,6 +15,17 @@ metadata:
 2. **Reproduce** reliably, and note the mode (debug/profile/release), platform, and device.
 3. **Isolate**: does it happen in a fresh widget, a widget test, or on another platform?
 4. **Hypothesize, test, fix, then add a regression test.**
+
+## Debug a running app with the Dart and Flutter MCP server
+
+Use the Dart and Flutter MCP server (`dart_mcp_server`) first for live debugging. Check the tools exposed by the installed server. For failures before launch, use `analyze_files` for Dart diagnostics and inspect the failing build command's output.
+
+1. **Connect to the right app.** Use `dtd` with `listDtdUris`, then `connect` with the relevant Dart Tooling Daemon URI, then `listConnectedApps`. Match the project and device. When multiple apps are connected, pass the target's `appUri` to each runtime tool. Keep the DTD URI separate from the app URI.
+2. **Capture the failure.** Call `get_runtime_errors` before reloading. Reproduce the issue and check again to distinguish new errors from earlier ones. Trace the first relevant exception to the application's code.
+3. **Inspect UI symptoms.** For layout or state issues, call `widget_inspector` with `get_widget_tree` and `summaryOnly: true`. Inspect the full tree when framework ancestors matter, or use `get_selected_widget` for the widget selected in the Inspector.
+4. **Verify the fix.** Use `hot_reload` for Flutter Dart edits or `hot_restart` when initialization must run again. Rebuild for native changes. Repeat the same steps on the same target, check the visible behavior and call `get_runtime_errors` again. A successful reload alone doesn't verify the fix.
+
+If the app isn't running, launch the project's debug configuration and repeat discovery. If MCP or the target remains unavailable, use the CLI and DevTools below and report what you couldn't verify live.
 
 ## Environment sanity
 

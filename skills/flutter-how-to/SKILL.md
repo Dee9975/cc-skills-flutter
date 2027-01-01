@@ -59,7 +59,7 @@ In Codex, read each matching skill from `../<name>/SKILL.md` relative to this fi
 | Configure analysis_options / lints | `dart-lint` | `dart-code-style` |
 | Add, upgrade, resolve packages | `dart-dependency-management` | — |
 | CI/CD, builds, store releases | `flutter-ci` | `flutter-testing`, `dart-lint` |
-| Crash, red screen, build failure | `flutter-troubleshooting` | the skill for the failing area |
+| Debug a running app with Dart and Flutter MCP, investigate a crash, red screen, or build failure | `flutter-troubleshooting` | the skill for the failing area |
 | Native code, MethodChannel, Pigeon, FFI | `flutter-platform-channels` | `dart-async`, `dart-error-handling` |
 
 ## Overlaps
